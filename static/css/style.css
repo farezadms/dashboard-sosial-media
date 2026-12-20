@@ -1753,3 +1753,139 @@ h1, h2, h3, h4,
 .period-seg {
   min-width: 265px;
 }
+
+
+/* ================= V23: TELEGRAM CONFIG DISABLED STATE & CALENDAR MONTH SLIDE ANIMATION ================= */
+.tg-fields-wrap {
+  transition: opacity 0.25s ease, filter 0.25s ease;
+}
+
+.tg-fields-wrap.is-disabled {
+  opacity: 0.48;
+  filter: grayscale(0.5);
+  pointer-events: none;
+  user-select: none;
+}
+
+/* Slow, smooth fade-slide animation when switching calendar months */
+@keyframes calSlideFromRight {
+  0% {
+    opacity: 0;
+    transform: translateX(28px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes calSlideFromLeft {
+  0% {
+    opacity: 0;
+    transform: translateX(-28px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+.calendar-grid.anim-slide-next {
+  animation: calSlideFromRight 0.58s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.calendar-grid.anim-slide-prev {
+  animation: calSlideFromLeft 0.58s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+
+/* ================= V24: TELEGRAM SUB-OPTIONS ================= */
+.tg-sub-options {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  background: var(--bg-subtle);
+  border: 1px solid var(--border);
+}
+
+.tg-sub-opt {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--text-main);
+  cursor: pointer;
+}
+
+.tg-sub-opt input[type="checkbox"] {
+  width: 15px;
+  height: 15px;
+  accent-color: var(--sky-600);
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+[data-theme="dark"] .tg-sub-opt input[type="checkbox"] {
+  accent-color: #fb923c;
+}
+
+
+/* ================= V26: LOCATION PRESET MANAGER IN CONFIG ================= */
+.loc-preset-list {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  max-height: 210px;
+  overflow-y: auto;
+}
+
+.loc-preset-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: var(--radius-sm);
+  background: var(--bg-subtle);
+  border: 1px solid var(--border);
+  font-size: 12.5px;
+}
+
+.loc-preset-info {
+  min-width: 0;
+  flex: 1;
+}
+
+.loc-preset-name {
+  display: block;
+  font-weight: 700;
+  color: var(--text-main);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.loc-preset-id {
+  display: block;
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+.loc-preset-del {
+  border: none;
+  background: transparent;
+  color: var(--text-soft);
+  font-size: 15px;
+  cursor: pointer;
+  padding: 2px 6px;
+  border-radius: 5px;
+  transition: color 0.15s ease, background 0.15s ease;
+}
+
+.loc-preset-del:hover {
+  color: var(--danger);
+  background: var(--danger-bg);
+}

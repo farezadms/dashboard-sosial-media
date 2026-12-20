@@ -178,7 +178,15 @@ def get_config_data():
         "api_valid": None,
         "last_checked": "",
         "last_synced": "",
-        "daily_profile_views": {}
+        "daily_profile_views": {},
+        "telegram_enabled": False,
+        "telegram_notify_publish": True,
+        "telegram_notify_token": True,
+        "telegram_bot_token": "",
+        "telegram_chat_id": "",
+        "telegram_template": "REMINDER\nBesok adalah {penanda} ({tanggal}), material postingan belum dibuat/terjadwal. Harap bisa ditindaklanjuti.",
+        "telegram_sent_log": {},
+        "token_expires_at": ""
     }
     cfg = read_json(CONFIG_FILE, default_cfg)
     for k, v in default_cfg.items():
@@ -369,13 +377,10 @@ def fetch_media_insights_session(session, media_id, metrics_csv, access_token):
 
 
 # ================= PUBLIC MEDIA STAGING & REAL IG PUBLISH =================
-def prepare_media_bytes_for_ig(file_path, is_story=False):
+def prepare_media_bytes_for_ig(file_path, is_story=False, target_ratio=None):
     """
-    Instagram Graph API strictly requires:
-    - Baseline RGB JPEG (image/jpeg)
-    - Feed/Carousel aspect ratio between 0.8 (4:5) and 1.91 (1.91:1)
-    Automatically converts any image to baseline JPEG and pads out-of-bounds
-    Feed/Carousel images cleanly (preserving all infographic text).
+    Mirrors Live Preview (center-crop object-fit: cover) 100% identically for Instagram upload,
+    while maximizing image sharpness & resolution (JPEG quality=95, 4:4:4 subsampling=0, <= 8MB).
     """
     ext = os.path.splitext(file_path)[1].lower()
     base_name = os.path.basename(file_path)
@@ -385,33 +390,51 @@ def prepare_media_bytes_for_ig(file_path, is_story=False):
 
     try:
         import io
-        from PIL import Image
+        from PIL import Image, ImageOps
         with Image.open(file_path) as im:
+            im = ImageOps.exif_transpose(im)
             rgb = im.convert("RGB")
             w, h = rgb.size
             if w > 0 and h > 0:
-                ratio = w / h
-                if not is_story:
-                    # Enforce Instagram Feed/Carousel aspect ratio [0.8, 1.91] via clean padding
-                    if ratio < 0.8:
-                        new_w = int(round(h * 0.8))
-                        canvas = Image.new("RGB", (new_w, h), (255, 255, 255))
-                        canvas.paste(rgb, ((new_w - w) // 2, 0))
-                        rgb = canvas
-                    elif ratio > 1.91:
-                        new_h = int(round(w / 1.91))
-                        canvas = Image.new("RGB", (w, new_h), (255, 255, 255))
-                        canvas.paste(rgb, (0, (new_h - h) // 2))
-                        rgb = canvas
-                # Cap max dimension at 1440px to keep file size fast & under Meta 8MB limit
-                max_dim = 1440
+                desired_r = None
+                if is_story:
+                    desired_r = 9.0 / 16.0
+                elif target_ratio == "1:1":
+                    desired_r = 1.0
+                elif target_ratio == "4:5":
+                    desired_r = 4.0 / 5.0
+                elif target_ratio == "9:16":
+                    # Instagram Graph API Feed/Carousel image minimum aspect ratio is 4:5 (0.8)
+                    desired_r = 4.0 / 5.0
+
+                if desired_r:
+                    cur_r = w / h
+                    if abs(cur_r - desired_r) > 0.005:
+                        if cur_r > desired_r:
+                            new_w = int(round(h * desired_r))
+                            left = max(0, (w - new_w) // 2)
+                            rgb = rgb.crop((left, 0, left + new_w, h))
+                        else:
+                            new_h = int(round(w / desired_r))
+                            top = max(0, (h - new_h) // 2)
+                            rgb = rgb.crop((0, top, w, top + new_h))
+
+                # Preserve high resolution (up to 2048px) with LANCZOS resampling
+                max_dim = 2048
                 if max(rgb.size) > max_dim:
                     rgb.thumbnail((max_dim, max_dim), Image.Resampling.LANCZOS)
 
-            buf = io.BytesIO()
-            rgb.save(buf, format="JPEG", quality=90, progressive=False)
+            # Encode maximum sharpness baseline JPEG (4:4:4 chroma, quality=95), staying under Meta 8MB limit
+            jpg_bytes = b""
+            for q in (95, 92, 88):
+                buf = io.BytesIO()
+                rgb.save(buf, format="JPEG", quality=q, subsampling=0, optimize=True, progressive=False)
+                jpg_bytes = buf.getvalue()
+                if len(jpg_bytes) <= 7_800_000:
+                    break
+
             jpg_name = re.sub(r"[^a-zA-Z0-9._-]", "_", os.path.splitext(base_name)[0]) + ".jpg"
-            return jpg_name, buf.getvalue(), "image/jpeg", None
+            return jpg_name, jpg_bytes, "image/jpeg", None
     except ImportError:
         if ext in (".jpg", ".jpeg"):
             with open(file_path, "rb") as fp:
@@ -481,7 +504,7 @@ def stage_via_meta_cdn(upload_name, file_bytes, mime_type, access_token):
     return None
 
 
-def stage_local_file_to_public_url(file_path, access_token="", is_story=False):
+def stage_local_file_to_public_url(file_path, access_token="", is_story=False, target_ratio=None):
     """
     Stages prepared media to a direct HTTPS URL using ISP-friendly providers:
     1. Meta CDN (unpublished Page photo -> fbcdn.net)
@@ -492,7 +515,7 @@ def stage_local_file_to_public_url(file_path, access_token="", is_story=False):
     if not os.path.isfile(file_path):
         return None, f"File tidak ditemukan: {file_path}"
 
-    upload_name, file_bytes, mime_type, prep_err = prepare_media_bytes_for_ig(file_path, is_story=is_story)
+    upload_name, file_bytes, mime_type, prep_err = prepare_media_bytes_for_ig(file_path, is_story=is_story, target_ratio=target_ratio)
     if prep_err:
         return None, prep_err
 
@@ -696,7 +719,7 @@ def publish_post_to_instagram(post, cfg):
         for fname in media_files:
             fpath = os.path.join(folder, fname)
             ext = os.path.splitext(fname)[1].lower()
-            pub_url, err = stage_local_file_to_public_url(fpath, access_token, is_story=False)
+            pub_url, err = stage_local_file_to_public_url(fpath, access_token, is_story=False, target_ratio=post.get("aspect_ratio", "4:5"))
             if err:
                 return False, err
             staged_items.append({"url": pub_url, "is_video": ext in VIDEO_EXTENSIONS})
@@ -841,16 +864,23 @@ def auto_publish_scheduler_loop():
                         if has_title and has_media:
                             ok, msg = execute_live_publish(p, cfg)
                             if ok:
+                                p["last_tg_error_notified"] = ""
                                 posts[idx] = p
                                 changed = True
+                                notify_telegram_publish_status(p, cfg, True, msg)
                             else:
                                 p["last_error"] = msg
+                                if p.get("last_tg_error_notified") != msg:
+                                    if notify_telegram_publish_status(p, cfg, False, msg):
+                                        p["last_tg_error_notified"] = msg
                                 posts[idx] = p
                                 changed = True
             if cleanup_expired_vault_media(posts):
                 changed = True
             if changed:
                 save_posts_and_snapshots(posts, snap_obj)
+            check_and_send_telegram_reminders(cfg, posts)
+            check_and_send_token_expiry_reminder(cfg)
         except Exception:
             pass
 
@@ -881,6 +911,21 @@ def api_save_config():
         cfg["ig_display_handle"] = str(payload.get("ig_display_handle", "stageof.saumlaki")).strip() or "stageof.saumlaki"
     if "default_folder" in payload:
         cfg["default_folder"] = str(payload.get("default_folder", "")).strip() or SAMPLE_MEDIA_DIR
+    if "telegram_enabled" in payload:
+        cfg["telegram_enabled"] = bool(payload.get("telegram_enabled", False))
+    if "telegram_notify_publish" in payload:
+        cfg["telegram_notify_publish"] = bool(payload.get("telegram_notify_publish", True))
+    if "telegram_notify_token" in payload:
+        cfg["telegram_notify_token"] = bool(payload.get("telegram_notify_token", True))
+    if "telegram_bot_token" in payload:
+        cfg["telegram_bot_token"] = str(payload.get("telegram_bot_token", "")).strip()
+    if "telegram_chat_id" in payload:
+        cfg["telegram_chat_id"] = str(payload.get("telegram_chat_id", "")).strip()
+    if "telegram_template" in payload:
+        tpl = str(payload.get("telegram_template", "")).strip()
+        cfg["telegram_template"] = tpl or "REMINDER\nBesok adalah {penanda} ({tanggal}), material postingan belum dibuat/terjadwal. Harap bisa ditindaklanjuti."
+    if "token_expires_at" in payload:
+        cfg["token_expires_at"] = str(payload.get("token_expires_at", "")).strip()
     write_json(CONFIG_FILE, cfg)
     return jsonify({"ok": True, "config": cfg})
 
@@ -920,6 +965,12 @@ def api_check_api():
     cfg["last_checked"] = now_str
     if followers_count > 0:
         cfg["followers_count"] = followers_count
+    if valid:
+        detected_exp = detect_ig_token_expiry(api_key)
+        if detected_exp:
+            cfg["token_expires_at"] = detected_exp
+        elif not cfg.get("token_expires_at"):
+            cfg["token_expires_at"] = (now_wit().date() + timedelta(days=60)).strftime("%Y-%m-%d")
     write_json(CONFIG_FILE, cfg)
 
     return jsonify({
@@ -928,6 +979,7 @@ def api_check_api():
         "message": detail,
         "ig_user_id": detected_ig_id,
         "followers_count": cfg.get("followers_count", 0),
+        "token_expires_at": cfg.get("token_expires_at", ""),
         "last_checked": now_str
     })
 
@@ -1163,8 +1215,9 @@ def api_delete_marker(date_str):
 
 
 
-# ================= INSTAGRAM LOCATION SEARCH (GRAPH API + PRESET) =================
-LOCAL_LOCATION_PRESETS = [
+# ================= INSTAGRAM LOCATION PRESETS (OPSI B: META LOCATION ID) =================
+LOCATION_PRESETS_FILE = os.path.join(DATA_DIR, "location_presets.json")
+DEFAULT_LOCATION_PRESETS = [
     {"id": "", "name": "Saumlaki, Kepulauan Tanimbar", "city": "Saumlaki, Maluku"},
     {"id": "", "name": "Stasiun Geofisika Saumlaki", "city": "Olilit, Kepulauan Tanimbar"},
     {"id": "", "name": "Kabupaten Kepulauan Tanimbar", "city": "Maluku, Indonesia"},
@@ -1173,73 +1226,285 @@ LOCAL_LOCATION_PRESETS = [
 ]
 
 
+def load_location_presets():
+    raw = read_json(LOCATION_PRESETS_FILE, DEFAULT_LOCATION_PRESETS)
+    if not isinstance(raw, list) or not raw:
+        return list(DEFAULT_LOCATION_PRESETS)
+    return raw
+
+
+def save_location_presets(presets):
+    write_json(LOCATION_PRESETS_FILE, presets if isinstance(presets, list) else [])
+
+
+@app.route("/api/locations/presets", methods=["GET"])
+def api_get_location_presets():
+    return jsonify({"ok": True, "presets": load_location_presets()})
+
+
+@app.route("/api/locations/presets", methods=["POST"])
+def api_add_location_preset():
+    payload = request.get_json(silent=True) or {}
+    name = str(payload.get("name", "")).strip()
+    loc_id = str(payload.get("id", "")).strip()
+    city = str(payload.get("city", "")).strip()
+    if not name:
+        return jsonify({"ok": False, "error": "Nama lokasi wajib diisi."}), 400
+    presets = load_location_presets()
+    # Update if same name exists, else prepend
+    updated = False
+    for p in presets:
+        if p.get("name", "").lower() == name.lower():
+            p["id"] = loc_id
+            if city:
+                p["city"] = city
+            updated = True
+            break
+    if not updated:
+        presets.insert(0, {"id": loc_id, "name": name, "city": city or "Preset IG"})
+    save_location_presets(presets)
+    return jsonify({"ok": True, "presets": presets})
+
+
+@app.route("/api/locations/presets/<int:idx>", methods=["DELETE"])
+def api_delete_location_preset(idx):
+    presets = load_location_presets()
+    if 0 <= idx < len(presets):
+        presets.pop(idx)
+        save_location_presets(presets)
+    return jsonify({"ok": True, "presets": presets})
+
+
 @app.route("/api/locations/search", methods=["GET"])
 def api_search_locations():
     q = (request.args.get("q") or "").strip()
-    if len(q) < 2:
-        return jsonify({"ok": True, "source": "preset", "results": LOCAL_LOCATION_PRESETS})
+    presets = load_location_presets()
+    if not q:
+        return jsonify({"ok": True, "source": "preset", "results": presets})
 
+    ql = q.lower()
+    matched = [
+        p for p in presets
+        if ql in str(p.get("name", "")).lower()
+        or ql in str(p.get("city", "")).lower()
+        or (p.get("id") and ql in str(p.get("id")))
+    ]
+    return jsonify({"ok": True, "source": "preset", "results": matched})
+
+
+
+
+# ================= TELEGRAM REMINDER (H-1 PENANDA KALENDER) =================
+def send_telegram_message(bot_token, chat_id, text):
+    bot_token = (bot_token or "").strip()
+    chat_id = (chat_id or "").strip()
+    if not bot_token or not chat_id:
+        return False, "Bot Token dan Chat ID Telegram wajib diisi."
+    try:
+        resp = requests.post(
+            f"https://api.telegram.org/bot{bot_token}/sendMessage",
+            json={"chat_id": chat_id, "text": text},
+            timeout=12
+        )
+        j = resp.json() if resp.headers.get("content-type", "").startswith("application/json") else {}
+        if resp.status_code == 200 and j.get("ok"):
+            return True, "Pesan Telegram berhasil dikirim!"
+        err_desc = j.get("description") or f"HTTP {resp.status_code}"
+        return False, f"Telegram API: {err_desc}"
+    except Exception as e:
+        return False, f"Gagal mengirim ke Telegram: {e}"
+
+
+def check_and_send_telegram_reminders(cfg, posts):
+    """
+    Sends H-1 Telegram reminders at 10:00 WIT and 19:00 WIT for any tomorrow date
+    that has a calendar marker in calendar_markers.json AND has no scheduled/uploaded post yet.
+    """
+    if not cfg.get("telegram_enabled"):
+        return
+    token = (cfg.get("telegram_bot_token") or "").strip()
+    chat_id = (cfg.get("telegram_chat_id") or "").strip()
+    if not token or not chat_id:
+        return
+
+    now = now_wit()
+    slot = None
+    if 10 <= now.hour < 19:
+        slot = "10"
+    elif now.hour >= 19:
+        slot = "19"
+    if not slot:
+        return
+
+    tomorrow_iso = (now + timedelta(days=1)).strftime("%Y-%m-%d")
+    markers = load_calendar_markers()
+    marker_text = (markers.get(tomorrow_iso) or "").strip()
+    if not marker_text:
+        return
+
+    # If at least 1 post is already scheduled or uploaded for tomorrow, no reminder needed
+    has_post_for_tomorrow = any(
+        (p.get("date") == tomorrow_iso and p.get("status") in ("scheduled", "uploaded"))
+        for p in posts
+    )
+    if has_post_for_tomorrow:
+        return
+
+    sent_log = cfg.get("telegram_sent_log") or {}
+    log_key = f"{tomorrow_iso}_{slot}"
+    if sent_log.get(log_key):
+        return
+
+    tpl = (cfg.get("telegram_template") or "").strip() or (
+        "REMINDER\nBesok adalah {penanda} ({tanggal}), material postingan belum dibuat/terjadwal. Harap bisa ditindaklanjuti."
+    )
+    msg = tpl.replace("{penanda}", marker_text).replace("{tanggal}", tomorrow_iso)
+    ok, _ = send_telegram_message(token, chat_id, msg)
+    if ok:
+        sent_log[log_key] = now_wit_str()
+        # Keep only recent 60 log entries
+        if len(sent_log) > 60:
+            for k in sorted(sent_log.keys())[:-60]:
+                sent_log.pop(k, None)
+        cfg["telegram_sent_log"] = sent_log
+        write_json(CONFIG_FILE, cfg)
+
+
+
+
+def detect_ig_token_expiry(access_token):
+    """Attempts to read Meta token expiry via /debug_token. Returns YYYY-MM-DD, 'never', or ''."""
+    token = (access_token or "").strip()
+    if not token:
+        return ""
+    try:
+        r = requests.get(
+            f"{GRAPH_API_BASE}/debug_token",
+            params={"input_token": token, "access_token": token},
+            timeout=6
+        )
+        if r.status_code == 200:
+            data = (r.json() or {}).get("data") or {}
+            exp = data.get("expires_at")
+            if exp == 0:
+                return "never"
+            if isinstance(exp, (int, float)) and exp > 0:
+                return datetime.fromtimestamp(int(exp), tz=timezone.utc).astimezone(WIT_TZ).strftime("%Y-%m-%d")
+            dexp = data.get("data_access_expires_at")
+            if isinstance(dexp, (int, float)) and dexp > 0:
+                return datetime.fromtimestamp(int(dexp), tz=timezone.utc).astimezone(WIT_TZ).strftime("%Y-%m-%d")
+    except Exception:
+        pass
+    return ""
+
+
+def notify_telegram_publish_status(post, cfg, success, detail_msg=""):
+    """Sends Telegram notification for Instagram publish success or failure."""
+    if not cfg.get("telegram_enabled") or not cfg.get("telegram_notify_publish", True):
+        return False
+    token = (cfg.get("telegram_bot_token") or "").strip()
+    chat_id = (cfg.get("telegram_chat_id") or "").strip()
+    if not token or not chat_id:
+        return False
+
+    title = (post.get("commemorating_day") or "Tanpa Judul").strip()
+    ctype = post.get("content_type", "feed_single")
+    type_label = "Story IG" if ctype == "story" else ("Carousel" if ctype == "feed_carousel" else "Feed")
+    if post.get("also_to_story") and ctype != "story":
+        type_label += " + Story"
+    sched_str = f"{post.get('date', '')} {post.get('time', '')} WIT".strip()
+
+    if success:
+        lines = [
+            "[SUKSES] AUTO-PUBLISH INSTAGRAM",
+            f"Judul: {title}",
+            f"Tipe: {type_label}",
+            f"Waktu: {post.get('uploaded_at') or now_wit_str()}"
+        ]
+        if post.get("permalink"):
+            lines.append(f"Link: {post['permalink']}")
+        if detail_msg and "namun Story gagal" in detail_msg:
+            lines.append(f"Catatan: {detail_msg}")
+    else:
+        lines = [
+            "[GAGAL] AUTO-PUBLISH INSTAGRAM",
+            f"Judul: {title}",
+            f"Tipe: {type_label}",
+            f"Jadwal: {sched_str}",
+            f"Keterangan: {detail_msg or 'Gagal mengunggah ke Instagram.'}"
+        ]
+
+    ok, _ = send_telegram_message(token, chat_id, "\n".join(lines))
+    return ok
+
+
+def check_and_send_token_expiry_reminder(cfg):
+    """Sends Telegram warning at H-7, H-3, H-1, H-0, or Expired (once per day after 09:00 WIT)."""
+    if not cfg.get("telegram_enabled") or not cfg.get("telegram_notify_token", True):
+        return
+    token = (cfg.get("telegram_bot_token") or "").strip()
+    chat_id = (cfg.get("telegram_chat_id") or "").strip()
+    if not token or not chat_id:
+        return
+
+    exp_str = (cfg.get("token_expires_at") or "").strip()
+    if not exp_str or exp_str.lower() == "never":
+        return
+
+    now = now_wit()
+    if now.hour < 9:
+        return
+
+    try:
+        exp_date = datetime.strptime(exp_str, "%Y-%m-%d").date()
+    except Exception:
+        return
+
+    days_left = (exp_date - now.date()).days
+    if days_left not in (7, 3, 1, 0) and days_left > 0:
+        return
+
+    today_iso = now.strftime("%Y-%m-%d")
+    sent_log = cfg.get("telegram_sent_log") or {}
+    log_key = f"token_exp_{today_iso}"
+    if sent_log.get(log_key):
+        return
+
+    if days_left < 0:
+        status_line = f"Access Token Instagram SUDAH KEDALUWARSA sejak {exp_str} ({abs(days_left)} hari lalu)."
+    elif days_left == 0:
+        status_line = f"Access Token Instagram akan KEDALUWARSA HARI INI ({exp_str})."
+    else:
+        status_line = f"Access Token Instagram akan kedaluwarsa dalam {days_left} hari (tanggal {exp_str})."
+
+    msg = (
+        "PERINGATAN TOKEN INSTAGRAM\n"
+        f"{status_line}\n"
+        "Harap segera perbarui Access Token di menu Config agar jadwal unggah & sinkronisasi tidak terhenti."
+    )
+    ok, _ = send_telegram_message(token, chat_id, msg)
+    if ok:
+        sent_log[log_key] = now_wit_str()
+        if len(sent_log) > 60:
+            for k in sorted(sent_log.keys())[:-60]:
+                sent_log.pop(k, None)
+        cfg["telegram_sent_log"] = sent_log
+        write_json(CONFIG_FILE, cfg)
+
+
+@app.route("/api/telegram/test", methods=["POST"])
+def api_telegram_test():
+    payload = request.get_json(silent=True) or {}
     cfg = get_config_data()
-    access_token = (cfg.get("api_key") or "").strip()
-    results = []
-    source = "preset"
-
-    if access_token:
-        try:
-            r = requests.get(
-                f"{GRAPH_API_BASE}/pages/search",
-                params={"q": q, "fields": "id,name,location", "limit": 8, "access_token": access_token},
-                timeout=6
-            )
-            if r.status_code == 200:
-                for item in r.json().get("data", []):
-                    loc_obj = item.get("location") or {}
-                    city = ", ".join(x for x in [loc_obj.get("city"), loc_obj.get("country")] if x)
-                    results.append({
-                        "id": str(item.get("id", "")),
-                        "name": item.get("name", ""),
-                        "city": city
-                    })
-                if results:
-                    source = "meta"
-        except Exception:
-            pass
-
-    # Fallback 1: OpenStreetMap Nominatim for real Indonesian/global place names (e.g. Bojonegoro)
-    if not results:
-        try:
-            r_osm = requests.get(
-                "https://nominatim.openstreetmap.org/search",
-                params={"q": q, "format": "json", "addressdetails": 1, "limit": 6, "countrycodes": "id"},
-                headers={"User-Agent": "BMKG-Saumlaki-IG-Manager/1.0"},
-                timeout=6
-            )
-            if r_osm.status_code == 200:
-                seen_names = set()
-                for item in r_osm.json():
-                    addr = item.get("address") or {}
-                    city = addr.get("city") or addr.get("county") or addr.get("regency") or addr.get("state") or ""
-                    prov = addr.get("state") or ""
-                    disp_name = (item.get("display_name") or "").split(",")[0].strip()
-                    if not disp_name:
-                        continue
-                    sub = ", ".join(x for x in [city, prov, "Indonesia"] if x and x != disp_name)
-                    key = f"{disp_name}|{sub}".lower()
-                    if key in seen_names:
-                        continue
-                    seen_names.add(key)
-                    results.append({"id": "", "name": disp_name, "city": sub})
-                if results:
-                    source = "osm"
-        except Exception:
-            pass
-
-    # Fallback 2: Local presets
-    if not results:
-        ql = q.lower()
-        results = [p for p in LOCAL_LOCATION_PRESETS if ql in p["name"].lower() or ql in p["city"].lower()]
-
-    return jsonify({"ok": True, "source": source, "results": results})
+    token = str(payload.get("telegram_bot_token") or cfg.get("telegram_bot_token") or "").strip()
+    chat_id = str(payload.get("telegram_chat_id") or cfg.get("telegram_chat_id") or "").strip()
+    tpl = str(payload.get("telegram_template") or cfg.get("telegram_template") or "").strip()
+    if not tpl:
+        tpl = "REMINDER\nBesok adalah {penanda} ({tanggal}), material postingan belum dibuat/terjadwal. Harap bisa ditindaklanjuti."
+    sample_date = (now_wit() + timedelta(days=1)).strftime("%Y-%m-%d")
+    preview_msg = tpl.replace("{penanda}", "Contoh Penanda (Test)").replace("{tanggal}", sample_date)
+    ok, msg = send_telegram_message(token, chat_id, preview_msg)
+    return jsonify({"ok": ok, "message": msg}), (200 if ok else 400)
 
 
 # ================= NATIVE FOLDER PICKER & SCANNER =================
@@ -1415,9 +1680,13 @@ def api_save_post():
         ok_pub, pub_msg = execute_live_publish(new_record, cfg)
         if ok_pub:
             auto_uploaded = True
+            new_record["last_tg_error_notified"] = ""
+            notify_telegram_publish_status(new_record, cfg, True, pub_msg)
         else:
             new_record["last_error"] = pub_msg
             publish_warning = pub_msg
+            if notify_telegram_publish_status(new_record, cfg, False, pub_msg):
+                new_record["last_tg_error_notified"] = pub_msg
 
     updated = False
     for idx, p in enumerate(posts):
@@ -1467,10 +1736,13 @@ def api_upload_now(post_id):
     ok_pub, pub_msg = execute_live_publish(post, cfg)
     if not ok_pub:
         post["last_error"] = pub_msg
+        notify_telegram_publish_status(post, cfg, False, pub_msg)
         posts[target_idx] = post
         save_posts_and_snapshots(posts, snap_obj)
         return jsonify({"ok": False, "error": pub_msg}), 400
 
+    post["last_tg_error_notified"] = ""
+    notify_telegram_publish_status(post, cfg, True, pub_msg)
     posts[target_idx] = post
     save_posts_and_snapshots(posts, snap_obj)
     return jsonify({"ok": True, "message": pub_msg, "post": post})

@@ -3,6 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" id="meta-theme-color" content="#0284c7" />
   <title>Dashboard Pengaturan Sosial Media Stasiun Geofisika Saumlaki</title>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -549,6 +550,72 @@
             <div class="config-btn-row">
               <button type="button" class="btn btn-primary" onclick="saveConfig()">Simpan Preferensi</button>
             </div>
+          </div>
+          <!-- REMINDER TELEGRAM (H-1 PENANDA KALENDER) -->
+          <div class="card config-card">
+            <div class="card-title-row" style="margin-bottom:12px;">
+              <div>
+                <h3 class="card-title" style="margin-bottom:2px;">Reminder Telegram (H-1)</h3>
+                <span class="helper-text" style="margin:0;">Otomatis kirim pengingat jam 10:00 &amp; 19:00 WIT jika H-1 penanda belum ada jadwal.</span>
+              </div>
+              <label class="switch" title="Aktifkan atau Nonaktifkan Reminder Telegram">
+                <input type="checkbox" id="cfg-tg-enabled" onchange="onToggleTelegramConfig()" />
+                <span class="slider"></span>
+              </label>
+            </div>
+
+            <div id="cfg-tg-fields" class="tg-fields-wrap">
+              <div class="form-group">
+                <label for="cfg-tg-token" class="field-label">Bot Token Telegram</label>
+                <input type="password" id="cfg-tg-token" class="input secret-input" placeholder="Masukkan Bot Token dari @BotFather..." autocomplete="off" />
+              </div>
+
+              <div class="form-group">
+                <label for="cfg-tg-chat-id" class="field-label">Chat ID Tujuan</label>
+                <input type="text" id="cfg-tg-chat-id" class="input" placeholder="Contoh: -1001234567890 atau 123456789" autocomplete="off" />
+              </div>
+
+              <div class="form-group">
+                <label for="cfg-tg-template" class="field-label">Teks Pesan Reminder H-1</label>
+                <textarea id="cfg-tg-template" class="textarea" rows="3" placeholder="REMINDER&#10;Besok adalah {penanda} ({tanggal}), material postingan belum dibuat/terjadwal. Harap bisa ditindaklanjuti."></textarea>
+                <span class="helper-text">Gunakan variabel <code>{penanda}</code> untuk nama penanda dan <code>{tanggal}</code> untuk tanggal besok.</span>
+              </div>
+
+              <div class="tg-sub-options">
+                <label class="tg-sub-opt">
+                  <input type="checkbox" id="cfg-tg-notify-publish" checked />
+                  <span>Kirim notifikasi status Auto-Publish (Sukses / Gagal)</span>
+                </label>
+                <label class="tg-sub-opt">
+                  <input type="checkbox" id="cfg-tg-notify-token" checked />
+                  <span>Kirim peringatan Token IG mendekati kedaluwarsa (H-7, H-3, H-1)</span>
+                </label>
+              </div>
+
+              <div class="form-group" style="margin-top:12px; margin-bottom:0;">
+                <label for="cfg-token-expires" class="field-label">Tanggal Kedaluwarsa Token IG</label>
+                <input type="date" id="cfg-token-expires" class="input" />
+                <span class="helper-text" id="cfg-token-exp-hint">Terisi otomatis saat klik <strong>Cek API IG</strong> (atau atur manual).</span>
+              </div>
+            </div>
+
+            <div class="config-btn-row">
+              <button type="button" class="btn btn-outline" id="btn-test-tg" onclick="testTelegramReminder()">Test Kirim</button>
+              <button type="button" class="btn btn-primary" onclick="saveConfig()">Simpan Telegram</button>
+            </div>
+          </div>
+          <!-- LOKASI FAVORIT INSTAGRAM (META LOCATION ID) -->
+          <div class="card config-card">
+            <h3 class="card-title" style="margin-bottom:4px;">Lokasi Favorit Instagram</h3>
+            <p class="helper-text" style="margin-top:0; margin-bottom:12px;">Daftar lokasi yang sering dipakai. Isi <strong>Meta Location ID</strong> (Facebook Page ID) agar tag lokasi tampil resmi di bawah username IG saat upload.</p>
+
+            <div class="form-row-2" style="gap:8px; margin-bottom:8px;">
+              <input type="text" id="cfg-loc-name" class="input" placeholder="Nama Lokasi (misal: Saumlaki)" />
+              <input type="text" id="cfg-loc-id" class="input" placeholder="Meta Location ID (opsional)" />
+            </div>
+            <button type="button" class="btn btn-outline" style="width:100%; margin-bottom:12px;" onclick="addLocationPreset()">+ Tambah / Perbarui Lokasi</button>
+
+            <div class="loc-preset-list" id="cfg-loc-preset-list"></div>
           </div>
         </div>
       </section>

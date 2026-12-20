@@ -253,6 +253,8 @@ function toggleTheme() {
 
 function applyTheme(theme) {
   document.documentElement.setAttribute("data-theme", theme);
+  const metaTc = document.getElementById("meta-theme-color");
+  if (metaTc) metaTc.setAttribute("content", theme === "dark" ? "#0a0a0a" : "#0284c7");
   const moon = document.getElementById("icon-moon");
   const sun = document.getElementById("icon-sun");
   if (theme === "dark") {
@@ -375,7 +377,7 @@ function changeMonth(delta) {
   state.calMonth += delta;
   if (state.calMonth < 0) { state.calMonth = 11; state.calYear--; }
   else if (state.calMonth > 11) { state.calMonth = 0; state.calYear++; }
-  renderCalendar();
+  renderCalendar(delta > 0 ? "next" : "prev");
 }
 
 function goToday() {
@@ -389,7 +391,7 @@ function getPlatformPosts() {
   return state.posts.filter(p => (p.platform || "instagram") === state.activePlatform);
 }
 
-function renderCalendar() {
+function renderCalendar(slideDir = null) {
   const year = state.calYear;
   const month = state.calMonth;
   document.getElementById("cal-month-title").textContent = `${MONTH_NAMES[month]} ${year}`;
@@ -402,6 +404,11 @@ function renderCalendar() {
   document.getElementById("stat-uploaded").textContent = monthPosts.filter(p => isVerifiedUploaded(p)).length;
 
   const grid = document.getElementById("calendar-grid");
+  grid.classList.remove("anim-slide-next", "anim-slide-prev");
+  if (slideDir === "next" || slideDir === "prev") {
+    void grid.offsetWidth;
+    grid.classList.add(slideDir === "next" ? "anim-slide-next" : "anim-slide-prev");
+  }
   grid.innerHTML = "";
 
   const firstDay = new Date(year, month, 1);
@@ -1332,10 +1339,33 @@ function populateConfigForm() {
   setVal("cfg-api-key", state.config.api_key || "");
   setVal("cfg-ig-handle", state.config.ig_display_handle || "stageof.saumlaki");
   setVal("cfg-default-folder", state.config.default_folder || state.sampleMediaDir || "");
+  const tgToggle = document.getElementById("cfg-tg-enabled");
+  if (tgToggle) tgToggle.checked = Boolean(state.config.telegram_enabled);
+  const tgPub = document.getElementById("cfg-tg-notify-publish");
+  if (tgPub) tgPub.checked = state.config.telegram_notify_publish !== false;
+  const tgTok = document.getElementById("cfg-tg-notify-token");
+  if (tgTok) tgTok.checked = state.config.telegram_notify_token !== false;
+  setVal("cfg-tg-token", state.config.telegram_bot_token || "");
+  setVal("cfg-tg-chat-id", state.config.telegram_chat_id || "");
+  setVal(
+    "cfg-tg-template",
+    state.config.telegram_template ||
+      "REMINDER\nBesok adalah {penanda} ({tanggal}), material postingan belum dibuat/terjadwal. Harap bisa ditindaklanjuti."
+  );
+  const expVal = state.config.token_expires_at || "";
+  setVal("cfg-token-expires", expVal && expVal !== "never" ? expVal : "");
+  const expHint = document.getElementById("cfg-token-exp-hint");
+  if (expHint) {
+    expHint.innerHTML = expVal === "never"
+      ? "Token terdeteksi <strong>permanen (tidak kedaluwarsa)</strong>."
+      : "Terisi otomatis saat klik <strong>Cek API IG</strong> (atau atur manual).";
+  }
+  onToggleTelegramConfig();
 
   if (typeof applyApiBorderState === "function") {
     applyApiBorderState(state.config.api_valid);
   }
+  loadLocationPresetsUI();
 }
 
 function toggleSecret(inputId, btn) {
@@ -1412,6 +1442,11 @@ async function checkApiCredentials() {
     state.config.api_username = api_username;
     state.config.api_key = api_key;
     state.config.api_valid = Boolean(data.valid);
+    if (data.token_expires_at) {
+      state.config.token_expires_at = data.token_expires_at;
+      const expInput = document.getElementById("cfg-token-expires");
+      if (expInput) expInput.value = data.token_expires_at === "never" ? "" : data.token_expires_at;
+    }
     updateSidebarApiStatus();
     applyApiBorderState(Boolean(data.valid), data.message);
     showToast(data.valid ? "API Instagram valid!" : (data.message || "Periksa kunci API kembali."), data.valid ? "success" : "error");
@@ -1431,7 +1466,14 @@ async function saveConfig() {
     ig_user_id: apiUsername,
     api_key: valOf("cfg-api-key"),
     ig_display_handle: valOf("cfg-ig-handle") || "stageof.saumlaki",
-    default_folder: valOf("cfg-default-folder")
+    default_folder: valOf("cfg-default-folder"),
+    telegram_enabled: Boolean(document.getElementById("cfg-tg-enabled")?.checked),
+    telegram_notify_publish: Boolean(document.getElementById("cfg-tg-notify-publish")?.checked),
+    telegram_notify_token: Boolean(document.getElementById("cfg-tg-notify-token")?.checked),
+    telegram_bot_token: valOf("cfg-tg-token"),
+    telegram_chat_id: valOf("cfg-tg-chat-id"),
+    telegram_template: valOf("cfg-tg-template"),
+    token_expires_at: valOf("cfg-token-expires") || (state.config.token_expires_at === "never" ? "never" : "")
   };
   try {
     const res = await fetch("/api/config", {
@@ -2219,4 +2261,120 @@ function selectLocationSuggestion(name, locId) {
   if (idInput) idInput.value = locId || "";
   if (drop) drop.style.display = "none";
   onEditorChange();
+}
+
+
+// ================= V23: TELEGRAM REMINDER CONFIG =================
+function onToggleTelegramConfig() {
+  const enabled = Boolean(document.getElementById("cfg-tg-enabled")?.checked);
+  const wrap = document.getElementById("cfg-tg-fields");
+  const testBtn = document.getElementById("btn-test-tg");
+  if (wrap) {
+    wrap.classList.toggle("is-disabled", !enabled);
+    wrap.querySelectorAll("input, textarea").forEach(el => {
+      el.disabled = !enabled;
+    });
+  }
+  if (testBtn) testBtn.disabled = !enabled;
+}
+
+async function testTelegramReminder() {
+  const enabled = Boolean(document.getElementById("cfg-tg-enabled")?.checked);
+  if (!enabled) return;
+  const token = (document.getElementById("cfg-tg-token")?.value || "").trim();
+  const chatId = (document.getElementById("cfg-tg-chat-id")?.value || "").trim();
+  const template = (document.getElementById("cfg-tg-template")?.value || "").trim();
+  const btn = document.getElementById("btn-test-tg");
+
+  if (!token || !chatId) {
+    showToast("Isi Bot Token dan Chat ID Telegram terlebih dahulu.", "error");
+    return;
+  }
+
+  btn.disabled = true;
+  btn.textContent = "Mengirim...";
+  try {
+    const res = await fetch("/api/telegram/test", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        telegram_bot_token: token,
+        telegram_chat_id: chatId,
+        telegram_template: template
+      })
+    });
+    const data = await res.json();
+    btn.disabled = false;
+    btn.textContent = "Test Kirim";
+    showToast(data.message || (data.ok ? "Pesan test terkirim!" : "Gagal mengirim."), data.ok ? "success" : "error");
+  } catch (_) {
+    btn.disabled = false;
+    btn.textContent = "Test Kirim";
+    showToast("Gagal menghubungi server lokal.", "error");
+  }
+}
+
+
+// ================= V26: LOCATION PRESETS MANAGER (OPSI B) =================
+async function loadLocationPresetsUI() {
+  const listEl = document.getElementById("cfg-loc-preset-list");
+  if (!listEl) return;
+  try {
+    const res = await fetch("/api/locations/presets");
+    const data = await res.json();
+    const presets = data.presets || [];
+    if (!presets.length) {
+      listEl.innerHTML = `<div class="helper-text" style="margin:0;">Belum ada lokasi favorit.</div>`;
+      return;
+    }
+    listEl.innerHTML = presets.map((p, idx) => `
+      <div class="loc-preset-item">
+        <div class="loc-preset-info">
+          <span class="loc-preset-name">${escapeHtml(p.name)}</span>
+          <span class="loc-preset-id">${p.id ? "Meta ID: " + escapeHtml(p.id) : "Belum ada Meta ID (hanya preview)"}</span>
+        </div>
+        <button type="button" class="loc-preset-del" title="Hapus lokasi" onclick="deleteLocationPreset(${idx})">&times;</button>
+      </div>
+    `).join("");
+  } catch (_) {}
+}
+
+async function addLocationPreset() {
+  const nameEl = document.getElementById("cfg-loc-name");
+  const idEl = document.getElementById("cfg-loc-id");
+  const name = (nameEl?.value || "").trim();
+  const id = (idEl?.value || "").trim();
+  if (!name) {
+    showToast("Nama lokasi wajib diisi.", "error");
+    return;
+  }
+  try {
+    const res = await fetch("/api/locations/presets", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ name, id })
+    });
+    const data = await res.json();
+    if (data.ok) {
+      if (nameEl) nameEl.value = "";
+      if (idEl) idEl.value = "";
+      loadLocationPresetsUI();
+      showToast("Lokasi favorit disimpan.", "success");
+    } else {
+      showToast(data.error || "Gagal menyimpan lokasi.", "error");
+    }
+  } catch (_) {
+    showToast("Gagal terhubung ke server.", "error");
+  }
+}
+
+async function deleteLocationPreset(idx) {
+  try {
+    const res = await fetch(`/api/locations/presets/${idx}`, { method: "DELETE" });
+    const data = await res.json();
+    if (data.ok) {
+      loadLocationPresetsUI();
+      showToast("Lokasi dihapus.", "info");
+    }
+  } catch (_) {}
 }
