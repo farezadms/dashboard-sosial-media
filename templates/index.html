@@ -1,0 +1,725 @@
+<!DOCTYPE html>
+<html lang="id" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Dashboard Pengaturan Sosial Media Stasiun Geofisika Saumlaki</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;500;600;700&family=Poppins:wght@500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/static/css/style.css" />
+</head>
+<body>
+  <!-- TOP GLOBAL HEADER -->
+  <header class="global-topbar">
+    <div class="topbar-left">
+      <div class="retro-clock-box" title="Waktu Indonesia Timur (Realtime)">
+        <span class="retro-clock-text" id="retro-wit-clock">Minggu 20 Desember 2026  00:00:00 WIT</span>
+      </div>
+    </div>
+    <div class="topbar-right">
+      <button type="button" class="theme-icon-btn" id="btn-theme-toggle" onclick="toggleTheme()" title="Ubah Mode Gelap / Terang" aria-label="Ubah Mode Gelap atau Terang">
+        <svg id="icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" />
+        </svg>
+        <svg id="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" style="display:none;">
+          <circle cx="12" cy="12" r="4.5" />
+          <line x1="12" y1="2" x2="12" y2="4.2" />
+          <line x1="12" y1="19.8" x2="12" y2="22" />
+          <line x1="4.93" y1="4.93" x2="6.49" y2="6.49" />
+          <line x1="17.51" y1="17.51" x2="19.07" y2="19.07" />
+          <line x1="2" y1="12" x2="4.2" y2="12" />
+          <line x1="19.8" y1="12" x2="22" y2="12" />
+          <line x1="4.93" y1="19.07" x2="6.49" y2="17.51" />
+          <line x1="17.51" y1="6.49" x2="19.07" y2="4.93" />
+        </svg>
+      </button>
+    </div>
+  </header>
+
+  <div class="app-shell">
+    <!-- SIDEBAR KIRI -->
+    <aside class="sidebar">
+      <div class="brand">
+        <div class="brand-logo" aria-hidden="true">
+          <svg viewBox="0 0 36 36" fill="none">
+            <rect width="36" height="36" rx="10" fill="url(#skyGrad)" />
+            <path d="M8 21c2.5-4.5 5-4.5 7.5 0s5 4.5 7.5 0 2.5-3 3.5-3.5" stroke="#fff" stroke-width="2.4" stroke-linecap="round" />
+            <circle cx="12.5" cy="12" r="2.1" fill="#fff" />
+            <defs>
+              <linearGradient id="skyGrad" x1="0" y1="0" x2="36" y2="36">
+                <stop offset="0%" stop-color="var(--logo-grad-1)" />
+                <stop offset="100%" stop-color="var(--logo-grad-2)" />
+              </linearGradient>
+            </defs>
+          </svg>
+        </div>
+        <div class="brand-text">
+          <span class="brand-title">Dashboard Pengaturan Sosial Media</span>
+          <span class="brand-sub">Stasiun Geofisika Saumlaki</span>
+        </div>
+      </div>
+
+      <nav class="sidebar-nav">
+        <div class="nav-label">PLATFORM</div>
+        <button class="nav-btn active" id="nav-instagram" onclick="openPlatformCalendar('instagram')">
+          <span class="nav-icon">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="2" y="2" width="20" height="20" rx="5" />
+              <circle cx="12" cy="12" r="4" />
+              <circle cx="17.5" cy="6.5" r="1.1" fill="currentColor" stroke="none" />
+            </svg>
+          </span>
+          <span class="nav-text">Instagram</span>
+          <span class="nav-badge" id="badge-ig-count">0</span>
+        </button>
+
+        <div class="nav-label" style="margin-top: 20px;">ANALITIK &amp; PENGATURAN</div>
+        <button class="nav-btn" id="nav-insight" onclick="switchView('insight')">
+          <span class="nav-icon">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <line x1="18" y1="20" x2="18" y2="10" />
+              <line x1="12" y1="20" x2="12" y2="4" />
+              <line x1="6" y1="20" x2="6" y2="14" />
+            </svg>
+          </span>
+          <span class="nav-text">Insight</span>
+        </button>
+
+        <button class="nav-btn" id="nav-config" onclick="switchView('config')">
+          <span class="nav-icon">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="3" />
+              <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
+            </svg>
+          </span>
+          <span class="nav-text">Config</span>
+        </button>
+      </nav>
+
+      <div class="sidebar-footer">
+        <div class="api-pill" id="sidebar-api-status" onclick="switchView('config')" title="Klik untuk atur API">
+          <span class="status-dot dot-muted" id="sidebar-api-dot"></span>
+          <div class="api-pill-info">
+            <span class="api-pill-title">Status API</span>
+            <span class="api-pill-sub" id="sidebar-api-text">Belum dicek</span>
+          </div>
+        </div>
+      </div>
+    </aside>
+
+    <!-- KONTEN UTAMA -->
+    <main class="main-area">
+      <!-- ==================== VIEW 1: KALENDER INSTAGRAM ==================== -->
+      <section id="view-calendar" class="view active">
+        <header class="top-header">
+          <div>
+            <h1 class="page-title" id="cal-page-title">Kalender Konten Instagram</h1>
+            <p class="page-subtitle" id="cal-page-subtitle">Klik tanggal mana saja untuk mengatur jadwal postingan tanpa batas per hari, atau melihat arsip tanggal terlewat.</p>
+          </div>
+          <div class="header-actions">
+            <button class="btn btn-outline" onclick="goToday()">Hari Ini</button>
+            <button class="btn btn-primary" onclick="openEditorForDate(getTodayWIT())">+ Buat Konten Hari Ini</button>
+          </div>
+        </header>
+
+        <div class="stats-grid">
+          <div class="stat-card">
+            <span class="stat-label">Total Konten Bulan Ini</span>
+            <span class="stat-value" id="stat-month-total">0</span>
+          </div>
+          <div class="stat-card">
+            <span class="stat-label">Terjadwal / Siap Review</span>
+            <span class="stat-value text-sky" id="stat-scheduled">0</span>
+          </div>
+          <div class="stat-card">
+            <span class="stat-label">Sudah Terunggah</span>
+            <span class="stat-value text-green" id="stat-uploaded">0</span>
+          </div>
+        </div>
+
+        <div class="card calendar-card">
+          <div class="calendar-toolbar">
+            <div class="cal-nav">
+              <button type="button" class="slim-arrow-btn" onclick="changeMonth(-1)" title="Bulan Sebelumnya" aria-label="Bulan Sebelumnya">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+                  <polyline points="15 18 9 12 15 6" />
+                </svg>
+              </button>
+              <h2 class="cal-month-title" id="cal-month-title">Desember 2026</h2>
+              <button type="button" class="slim-arrow-btn" onclick="changeMonth(1)" title="Bulan Berikutnya" aria-label="Bulan Berikutnya">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+                  <polyline points="9 18 15 12 9 6" />
+                </svg>
+              </button>
+            </div>
+            <div class="cal-legend">
+              <span class="legend-item"><i class="dot dot-sky"></i> Terjadwal</span>
+              <span class="legend-item"><i class="dot dot-uploaded"></i> Terunggah</span>
+              <span class="legend-item"><i class="dot dot-story"></i> Story</span>
+            </div>
+          </div>
+
+          <div class="calendar-weekdays">
+            <div>Sen</div><div>Sel</div><div>Rab</div><div>Kam</div><div>Jum</div><div>Sab</div><div>Min</div>
+          </div>
+          <div class="calendar-grid" id="calendar-grid"></div>
+        </div>
+      </section>
+
+      <!-- ==================== VIEW 2: EDITOR KONTEN PER TANGGAL ==================== -->
+      <section id="view-editor" class="view">
+        <header class="top-header editor-header reveal-item" style="--d:0ms;">
+          <div class="editor-header-left">
+            <button type="button" class="back-slim-btn" onclick="switchView('calendar')">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+                <line x1="19" y1="12" x2="5" y2="12" />
+                <polyline points="11 18 5 12 11 6" />
+              </svg>
+              <span>Kembali ke Kalender</span>
+            </button>
+            <div>
+              <h1 class="page-title" id="editor-date-heading">Editor Konten</h1>
+              <p class="page-subtitle" id="editor-date-sub">Atur jadwal postingan secara fleksibel.</p>
+            </div>
+          </div>
+        </header>
+
+        <div class="archive-banner" id="archive-banner" style="display:none;">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="10" />
+            <line x1="12" y1="8" x2="12" y2="12" />
+            <line x1="12" y1="16" x2="12.01" y2="16" />
+          </svg>
+          <span><strong>Mode Arsip (Hanya Baca):</strong> Tanggal ini sudah terlewat. Anda hanya dapat meninjau riwayat konten yang ada tanpa mengubah atau menambah postingan.</span>
+        </div>
+
+        <div class="multi-post-bar reveal-item" id="multi-post-bar" style="--d:40ms;">
+          <div class="multi-post-slots" id="date-posts-bar"></div>
+          <button type="button" class="btn-add-slot" id="btn-add-slot" onclick="resetEditorForCurrentDate()">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
+              <line x1="12" y1="5" x2="12" y2="19" />
+              <line x1="5" y1="12" x2="19" y2="12" />
+            </svg>
+            <span>Tambah Post</span>
+          </button>
+        </div>
+
+        <div class="editor-layout" id="editor-layout">
+          <div class="editor-form-col" id="editor-form-col">
+            <!-- JUDUL POSTINGAN (PENGGANTI MEMPERINGATI HARI) -->
+            <div class="card highlight-card reveal-item" id="card-judul" style="--d:80ms;">
+              <div class="step-header">
+                <label for="input-commemorating" class="field-label-lg">
+                  Judul Postingan <span class="req-star" title="Wajib diisi">*</span>
+                </label>
+              </div>
+              <input
+                type="text"
+                id="input-commemorating"
+                class="input input-lg"
+                placeholder="Tulis judul singkat untuk kalender &amp; daftar insight..."
+                oninput="onEditorChange()"
+              />
+              <span class="field-error" id="err-commemorating" style="display:none;">Kolom "Judul Postingan" wajib diisi terlebih dahulu.</span>
+            </div>
+
+            <!-- 1. FORMAT KONTEN & RASIO -->
+            <div class="card reveal-item" style="--d:130ms;">
+              <h3 class="card-title">1. Format Konten &amp; Rasio</h3>
+              <div class="form-row-2">
+                <div class="form-group">
+                  <label class="field-label">Tipe Unggahan</label>
+                  <div class="segmented" id="seg-content-type">
+                    <span class="seg-glider" id="glider-content-type"></span>
+                    <button type="button" class="seg-btn active" id="btn-type-feed" data-val="feed" onclick="setPrimaryType('feed')">
+                      <span class="reveal-label" id="feed-dynamic-label">Feed</span>
+                    </button>
+                    <button type="button" class="seg-btn" id="btn-type-story" data-val="story" onclick="setPrimaryType('story')">
+                      <span>Story</span>
+                    </button>
+                  </div>
+                </div>
+                <div class="form-group">
+                  <label class="field-label">Rasio Preview</label>
+                  <div class="segmented" id="seg-aspect-ratio">
+                    <span class="seg-glider" id="glider-aspect-ratio"></span>
+                    <button type="button" class="seg-btn" id="btn-ratio-1-1" data-val="1:1" onclick="setAspectRatio('1:1')">1:1</button>
+                    <button type="button" class="seg-btn active" id="btn-ratio-4-5" data-val="4:5" onclick="setAspectRatio('4:5')">4:5</button>
+                    <button type="button" class="seg-btn" id="btn-ratio-9-16" data-val="9:16" onclick="setAspectRatio('9:16')">9:16</button>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- 2. SUMBER FOLDER & MEDIA -->
+            <div class="card reveal-item" style="--d:180ms;">
+              <div class="card-title-row">
+                <h3 class="card-title">2. Sumber Folder &amp; File Media</h3>
+                <button type="button" class="btn-link" id="btn-use-sample" onclick="useSampleFolder()">Gunakan Folder Contoh</button>
+              </div>
+              <div class="folder-input-row">
+                <input
+                  type="text"
+                  id="input-folder-path"
+                  class="input"
+                  placeholder="Klik ikon folder di kanan untuk memilih folder media..."
+                  onkeydown="if(event.key==='Enter'){event.preventDefault();scanFolder(false, false);}"
+                />
+                <button type="button" class="folder-icon-btn" id="btn-browse-folder" onclick="browseAndScanFolder()" title="Pilih Folder &amp; Scan Otomatis">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z" />
+                  </svg>
+                </button>
+              </div>
+              <p class="helper-text" id="folder-status-text">Klik ikon folder untuk memilih folder dan otomatis memindai semua media (JPG, PNG, GIF, WEBP, MP4, MOV, dll).</p>
+
+              <div class="media-grid" id="media-grid"></div>
+            </div>
+
+            <!-- 3. CAPTION, HASHTAG, LOKASI & JADWAL -->
+            <div class="card reveal-item" style="--d:230ms;">
+              <h3 class="card-title">3. Caption, Hashtag &amp; Jadwal Tayang</h3>
+
+              <div class="form-group">
+                <div class="label-row">
+                  <label for="input-caption" class="field-label">Caption</label>
+                  <span class="char-counter" id="caption-counter">0 / 2200</span>
+                </div>
+                <textarea
+                  id="input-caption"
+                  class="textarea"
+                  rows="5"
+                  maxlength="2200"
+                  placeholder="Tulis caption postingan..."
+                  oninput="onEditorChange()"
+                ></textarea>
+              </div>
+
+              <div class="form-row-2">
+                <div class="form-group">
+                  <label for="input-hashtags" class="field-label">Hashtag</label>
+                  <input
+                    type="text"
+                    id="input-hashtags"
+                    class="input"
+                    placeholder="#InfoGempa #BMKG #StageofSaumlaki"
+                    oninput="onEditorChange()"
+                  />
+                </div>
+                <div class="form-group location-group">
+                  <label for="input-location" class="field-label">Lokasi</label>
+                  <div class="location-input-wrap">
+                    <input
+                      type="text"
+                      id="input-location"
+                      class="input"
+                      placeholder="Cari atau ketik lokasi Instagram..."
+                      autocomplete="off"
+                      oninput="onLocationInput()"
+                      onfocus="onLocationInput()"
+                    />
+                    <input type="hidden" id="input-location-id" value="" />
+                    <div class="location-dropdown" id="location-dropdown" style="display:none;"></div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- REKOMENDASI TAGAR -->
+              <div class="hashtag-assistant-box" id="hashtag-assistant-box">
+                <div class="hashtag-sec">
+                  <div class="hashtag-sec-head">
+                    <span class="hashtag-sec-title">Rekomendasi Tagar:</span>
+                    <button type="button" class="btn-link hashtag-restore-btn" id="btn-restore-hashtags" style="display:none;" onclick="restoreDismissedHashtags()">Pulihkan yang dihapus</button>
+                  </div>
+                  <div class="hashtag-chip-list" id="hashtag-quick-list">
+                    <span class="hashtag-empty-hint">Muncul otomatis setelah tagar dipakai minimal 2x.</span>
+                  </div>
+                </div>
+              </div>
+
+
+              <div class="form-row-2">
+                <div class="form-group">
+                  <label for="input-date" class="field-label">Tanggal Tayang</label>
+                  <input type="date" id="input-date" class="input" onchange="onEditorChange()" />
+                </div>
+                <div class="form-group">
+                  <label for="input-time" class="field-label">Jam Tayang (WIT)</label>
+                  <input type="time" id="input-time" class="input" value="09:00" onchange="onEditorChange()" />
+                  <span class="time-passed-note" id="time-passed-note" style="display:none;">Jam tayang sudah lewat dari waktu WIT sekarang. Saat disimpan atau review akan langsung terunggah.</span>
+                </div>
+              </div>
+
+              <div class="story-toggle-box" id="story-toggle-container">
+                <div class="story-toggle-header">
+                  <div>
+                    <span class="story-toggle-title">Upload Postingan ini ke Story?</span>
+                    <span class="story-toggle-sub">Aktifkan untuk mengatur media khusus Story secara bersamaan.</span>
+                  </div>
+                  <label class="switch">
+                    <input type="checkbox" id="toggle-also-story" onchange="onToggleAlsoStory()" />
+                    <span class="slider"></span>
+                  </label>
+                </div>
+
+                <div class="story-extra-panel" id="story-extra-panel" style="display:none;">
+                  <div class="story-extra-inner">
+                    <div class="form-group">
+                      <label class="field-label">Pilih Media untuk Story (9:16)</label>
+                      <div class="media-grid media-grid-sm" id="story-media-grid"></div>
+                    </div>
+                    <div class="form-group" style="margin-bottom:0;">
+                      <label for="input-story-caption" class="field-label">Teks Overlay Story (Opsional)</label>
+                      <input
+                        type="text"
+                        id="input-story-caption"
+                        class="input"
+                        placeholder="Tulis teks singkat di atas Story..."
+                        oninput="onEditorChange()"
+                      />
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <div class="editor-actions" id="editor-actions">
+                <button type="button" class="btn btn-danger-outline" id="btn-delete-post" style="display:none;" onclick="deleteCurrentPost()">Hapus</button>
+                <div class="editor-actions-right">
+                  <button type="button" class="btn btn-outline" id="btn-save-post" onclick="savePost(false)">Simpan Jadwal</button>
+                  <button type="button" class="btn btn-primary btn-with-arrow" id="btn-review-post" onclick="openReviewModal()">
+                    <span>Review &amp; Unggah</span>
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+                      <line x1="5" y1="12" x2="19" y2="12" />
+                      <polyline points="13 6 19 12 13 18" />
+                    </svg>
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- LIVE PREVIEW (IG FEED / IG STORY) -->
+          <div class="editor-preview-col reveal-item" style="--d:140ms;">
+            <div class="preview-sticky">
+              <div class="preview-header-bar">
+                <span class="preview-title">Live Preview</span>
+                <div class="preview-right-controls">
+                  <div class="preview-tab-switch" id="preview-tab-switch" style="display:none;">
+                    <span class="seg-glider" id="glider-preview-tab"></span>
+                    <button type="button" class="ptab active" id="ptab-feed" onclick="setPreviewTab('feed')">Feed</button>
+                    <button type="button" class="ptab" id="ptab-story" onclick="setPreviewTab('story')">Story</button>
+                  </div>
+                  <span class="preview-pill" id="preview-mode-pill">Feed / 4:5</span>
+                </div>
+              </div>
+
+              <!-- MOCKUP 1: IG FEED (JUDUL POSTINGAN TIDAK MUNCUL DI SINI) -->
+              <div class="ig-feed-mockup" id="mockup-feed">
+                <div class="ig-top">
+                  <div class="ig-avatar-black" aria-label="Foto profil stageof.saumlaki"></div>
+                  <div class="ig-user-meta">
+                    <span class="ig-username" id="prev-feed-user">stageof.saumlaki</span>
+                    <span class="ig-location" id="prev-feed-location">Saumlaki, Kepulauan Tanimbar</span>
+                  </div>
+                  <button type="button" class="ig-more-btn" aria-label="Opsi lainnya">
+                    <svg viewBox="0 0 24 24" fill="currentColor">
+                      <circle cx="5" cy="12" r="1.6" /><circle cx="12" cy="12" r="1.6" /><circle cx="19" cy="12" r="1.6" />
+                    </svg>
+                  </button>
+                </div>
+
+                <div class="ig-media-stage">
+                  <div class="ig-carousel-counter" id="prev-carousel-counter" style="display:none;">1/2</div>
+                  <div class="ig-media-box ratio-4-5" id="prev-feed-media-box">
+                    <div class="media-placeholder">Pilih media dari folder untuk melihat preview</div>
+                  </div>
+                  <button type="button" class="ig-car-arrow left" id="prev-car-left" style="display:none;" onclick="carouselStep(-1)" aria-label="Slide sebelumnya">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6" /></svg>
+                  </button>
+                  <button type="button" class="ig-car-arrow right" id="prev-car-right" style="display:none;" onclick="carouselStep(1)" aria-label="Slide berikutnya">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6" /></svg>
+                  </button>
+                </div>
+
+                <div class="ig-actions-row">
+                  <div class="ig-actions-left">
+                    <svg class="ig-sym" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z" /></svg>
+                    <svg class="ig-sym" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z" /></svg>
+                    <svg class="ig-sym" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><line x1="22" y1="2" x2="11" y2="13" /><polygon points="22 2 15 22 11 13 2 9 22 2" /></svg>
+                  </div>
+                  <div class="ig-car-dots-center" id="prev-carousel-dots" style="display:none;"></div>
+                  <svg class="ig-sym" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z" /></svg>
+                </div>
+
+                <div class="ig-caption-box">
+                  <div class="ig-likes-count">128 suka</div>
+                  <div class="ig-caption-text"><strong class="ig-cap-user" id="prev-feed-user-cap">stageof.saumlaki</strong><span class="ig-cap-body" id="prev-feed-caption">Caption akan tampil di sini...</span></div>
+                  <div class="ig-hashtags-text" id="prev-feed-hashtags" style="display:none;"></div>
+                  <span class="ig-time-meta" id="prev-feed-schedule">JADWAL TAYANG: 09:00 WIT</span>
+                </div>
+              </div>
+
+              <!-- MOCKUP 2: IG STORY -->
+              <div class="ig-story-mockup" id="mockup-story" style="display:none;">
+                <div class="story-progress"><span></span></div>
+                <div class="story-top">
+                  <div class="ig-avatar-black sm"></div>
+                  <span class="story-user" id="prev-story-user">stageof.saumlaki</span>
+                  <span class="story-time" id="prev-story-time">09:00 WIT</span>
+                  <div class="story-top-right">
+                    <svg viewBox="0 0 24 24" fill="currentColor" width="16" height="16"><circle cx="5" cy="12" r="1.6" /><circle cx="12" cy="12" r="1.6" /><circle cx="19" cy="12" r="1.6" /></svg>
+                  </div>
+                </div>
+                <div class="story-media-box" id="prev-story-media-box">
+                  <div class="media-placeholder light">Pilih media 9:16 untuk Story</div>
+                </div>
+                <div class="story-overlay-caption" id="prev-story-caption" style="display:none;"></div>
+                <div class="story-bottom">
+                  <div class="story-reply">Kirim pesan</div>
+                  <svg class="ig-sym story-sym" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z" /></svg>
+                  <svg class="ig-sym story-sym" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><line x1="22" y1="2" x2="11" y2="13" /><polygon points="22 2 15 22 11 13 2 9 22 2" /></svg>
+                </div>
+              </div>
+
+              <!-- RINGKASAN INSIGHT ASLI DI KALENDER (MUNCUL JIKA SUDAH TERUPLOAD & SINKRON) -->
+              <div class="live-insight-mini-card" id="editor-live-insight-card" style="display:none;"></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== VIEW 3: CONFIG INSTAGRAM ==================== -->
+      <section id="view-config" class="view">
+        <header class="top-header">
+          <div>
+            <h1 class="page-title">Konfigurasi Pengaturan API</h1>
+            <p class="page-subtitle">Atur kredensial <strong>Instagram Graph API</strong></p>
+          </div>
+        </header>
+
+        <div class="config-grid">
+          <!-- INSTAGRAM API -->
+          <div class="card config-card">
+            <h3 class="card-title">Kredensial API Instagram</h3>
+
+            <div class="form-group">
+              <label for="cfg-api-username" class="field-label">Username API / Instagram Account ID</label>
+              <div class="secret-input-wrap">
+                <input type="password" id="cfg-api-username" class="input secret-input" placeholder="Masukkan Instagram Account ID (178414...)..." autocomplete="off" oninput="resetApiValidationUI()" />
+                <button type="button" class="eye-btn" onclick="toggleSecret('cfg-api-username', this)" title="Tampilkan atau Sembunyikan">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" /><circle cx="12" cy="12" r="3" /></svg>
+                </button>
+              </div>
+            </div>
+
+            <div class="form-group">
+              <label for="cfg-api-key" class="field-label">API Key / Access Token</label>
+              <input type="password" id="cfg-api-key" class="input secret-input" placeholder="Masukkan Access Token Graph API..." autocomplete="off" oninput="resetApiValidationUI()" />
+              <div class="api-feedback" id="api-feedback"></div>
+            </div>
+
+            <div class="config-btn-row">
+              <button type="button" class="btn btn-secondary" id="btn-check-api" onclick="checkApiCredentials()">Cek API IG</button>
+              <button type="button" class="btn btn-primary" onclick="saveConfig()">Simpan Konfigurasi</button>
+            </div>
+          </div>
+
+          <!-- PREFERENSI -->
+          <div class="card config-card">
+            <h3 class="card-title">Preferensi Tampilan &amp; Folder</h3>
+
+            <div class="form-group">
+              <label for="cfg-ig-handle" class="field-label">Username Tampilan di Preview</label>
+              <input type="text" id="cfg-ig-handle" class="input" placeholder="stageof.saumlaki" />
+            </div>
+
+            <div class="form-group">
+              <label for="cfg-default-folder" class="field-label">Folder Media Default</label>
+              <div class="folder-input-row">
+                <input type="text" id="cfg-default-folder" class="input" placeholder="Pilih folder default..." />
+                <button type="button" class="folder-icon-btn" onclick="browseConfigFolder()" title="Pilih Folder Default">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z" />
+                  </svg>
+                </button>
+              </div>
+            </div>
+
+            <div class="config-btn-row">
+              <button type="button" class="btn btn-primary" onclick="saveConfig()">Simpan Preferensi</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== VIEW 4: INSIGHT INSTAGRAM ==================== -->
+      <section id="view-insight" class="view">
+        <header class="top-header">
+          <div>
+            <h1 class="page-title" id="ins-page-title">Insight Instagram</h1>
+            <p class="page-subtitle">
+              Akun <strong id="ins-account-handle">stageof.saumlaki</strong>
+              <span id="ins-followers-pill" class="followers-pill" style="display:none;"></span>
+              <span id="ins-last-synced" class="sync-stamp"></span>
+            </p>
+          </div>
+          <div class="header-actions insight-header-actions">
+            <button type="button" class="btn btn-outline btn-sync" id="btn-sync-insights" onclick="syncActivePlatformInsights()">
+              <svg id="sync-icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <polyline points="23 4 23 10 17 10" />
+                <polyline points="1 20 1 14 7 14" />
+                <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15" />
+              </svg>
+              <span id="btn-sync-label">Sinkronisasi IG</span>
+            </button>
+
+            <div class="segmented period-seg" id="seg-insight-period">
+              <span class="seg-glider" id="glider-insight-period"></span>
+              <button type="button" class="seg-btn" data-val="7d" onclick="setInsightPeriod('7d')">7 D</button>
+              <button type="button" class="seg-btn active" data-val="30d" onclick="setInsightPeriod('30d')">30 D</button>
+              <button type="button" class="seg-btn" data-val="ytd" onclick="setInsightPeriod('ytd')">YTD</button>
+              <button type="button" class="seg-btn" data-val="all" onclick="setInsightPeriod('all')">ALL</button>
+            </div>
+          </div>
+        </header>
+
+        <!-- KPI CARDS -->
+        <div class="insight-kpi-grid">
+          <div class="stat-card slow-reveal" style="--d:60ms;">
+            <span class="stat-label" id="ins-kpi-lbl-1">Total Kunjungan Profil</span>
+            <span class="stat-value text-sky" id="ins-kpi-visits">0</span>
+          </div>
+          <div class="stat-card slow-reveal" style="--d:140ms;">
+            <span class="stat-label">Total Tayangan</span>
+            <span class="stat-value text-green" id="ins-kpi-views">0</span>
+          </div>
+          <div class="stat-card slow-reveal" style="--d:220ms;">
+            <span class="stat-label">Total Interaksi</span>
+            <span class="stat-value text-sky-deep" id="ins-kpi-interactions">0</span>
+          </div>
+          <div class="stat-card slow-reveal" style="--d:300ms;">
+            <span class="stat-label" id="ins-kpi-lbl-4">Postingan Terunggah</span>
+            <span class="stat-value" id="ins-kpi-posts">0</span>
+          </div>
+        </div>
+
+        <!-- CHARTS ROW -->
+        <div class="insight-charts-grid">
+          <div class="card slow-reveal" style="--d:360ms;">
+            <div class="card-title-row">
+              <h3 class="card-title" id="ins-chart-title">Grafik Tren Tayangan &amp; Kunjungan</h3>
+              <div class="chart-legend-mini">
+                <span><i class="dot dot-views-green"></i> Views</span>
+                <span><i class="dot dot-sky"></i> <span id="ins-legend-2">Kunjungan</span></span>
+              </div>
+            </div>
+            <div class="chart-canvas-wrap" id="insight-trend-chart"></div>
+            <div class="chart-click-info" id="chart-click-info">
+              Klik titik pada grafik untuk melihat rincian tanggal, Views, dan Kunjungan.
+            </div>
+          </div>
+
+          <div class="card slow-reveal" style="--d:440ms;">
+            <h3 class="card-title">Distribusi Interaksi</h3>
+            <div class="interaction-bars" id="insight-interaction-bars"></div>
+          </div>
+        </div>
+
+        <!-- UPLOADED POSTS LIST -->
+        <div class="card slow-reveal" style="--d:520ms;">
+          <div class="card-title-row">
+            <div class="insight-table-head-left">
+              <h3 class="card-title" id="ins-table-title">Insight Per Postingan Terunggah</h3>
+              <div class="filter-sort-tools">
+                <div class="filter-wrap">
+                  <button type="button" class="tool-icon-btn" id="btn-insight-filter" onclick="toggleFilterMenu(event)" title="Filter &amp; Peringkat" aria-label="Filter Postingan">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+                      <polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3" />
+                    </svg>
+                  </button>
+                  <div class="filter-popover" id="insight-filter-menu" style="display:none;">
+                    <button type="button" class="filter-opt active" id="fopt-time" onclick="setInsightSortBy('time')">Berdasarkan Waktu</button>
+                    <button type="button" class="filter-opt" id="fopt-er" onclick="setInsightSortBy('engagement_rate')">Berdasarkan Engagement Rate</button>
+                    <button type="button" class="filter-opt" id="fopt-views" onclick="setInsightSortBy('views')">Berdasarkan Views (Tayangan)</button>
+                    <button type="button" class="filter-opt" id="fopt-interactions" onclick="setInsightSortBy('interactions')">Berdasarkan Total Interaksi</button>
+                    <button type="button" class="filter-opt" id="fopt-likes" onclick="setInsightSortBy('likes')">Berdasarkan Like</button>
+                    <button type="button" class="filter-opt" id="fopt-comments" onclick="setInsightSortBy('comments')">Berdasarkan Komentar</button>
+                    <button type="button" class="filter-opt" id="fopt-saves" onclick="setInsightSortBy('saves')">Berdasarkan Save</button>
+                    <button type="button" class="filter-opt" id="fopt-shares" onclick="setInsightSortBy('shares')">Berdasarkan Share</button>
+                  </div>
+                </div>
+
+                <button type="button" class="tool-icon-btn" id="btn-insight-sort-dir" onclick="toggleInsightSortDir()" title="Urutkan: Terbanyak ke Tersedikit" aria-label="Urutkan Terbanyak atau Tersedikit">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M7 15l5 5 5-5" />
+                    <path d="M7 9l5-5 5 5" />
+                  </svg>
+                </button>
+                <span class="sort-status-pill" id="sort-status-pill">Waktu: Terbaru</span>
+              </div>
+            </div>
+            <span class="helper-text" style="margin:0;" id="ins-page-summary">Menampilkan 0 postingan</span>
+          </div>
+
+          <div class="insight-posts-list" id="insight-posts-list"></div>
+          <div class="pagination-bar" id="insight-pagination" style="display:none;"></div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- MODAL REVIEW -->
+  <div class="modal-backdrop" id="modal-review" style="display:none;">
+    <div class="modal-dialog">
+      <div class="modal-header">
+        <div>
+          <h3 class="modal-title">Review Konten Sebelum Unggah</h3>
+          <p class="modal-sub">Pastikan seluruh detail dan simulasi tampilan sudah sesuai.</p>
+        </div>
+        <button type="button" class="slim-arrow-btn" onclick="closeReviewModal()" aria-label="Tutup">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round">
+            <line x1="18" y1="6" x2="6" y2="18" /><line x1="6" y1="6" x2="18" y2="18" />
+          </svg>
+        </button>
+      </div>
+
+      <div class="modal-body">
+        <div class="review-grid">
+          <div class="review-summary">
+            <h4 class="review-sec-title">Ringkasan Konten</h4>
+            <ul class="review-list" id="review-checklist"></ul>
+
+            <div class="api-auto-banner" id="review-api-auto-box">
+              <span class="status-dot dot-muted" id="review-api-dot"></span>
+              <div id="review-api-msg">Memeriksa status koneksi API...</div>
+            </div>
+
+            <div class="upload-progress-wrap" id="upload-progress-wrap" style="display:none;">
+              <div class="progress-bar"><div class="progress-fill" id="upload-progress-fill"></div></div>
+              <span class="progress-text" id="upload-progress-text">Memproses unggahan...</span>
+            </div>
+          </div>
+
+          <div class="review-preview-pane" id="review-preview-clone"></div>
+        </div>
+      </div>
+
+      <div class="modal-footer">
+        <button type="button" class="btn btn-outline" onclick="closeReviewModal()">Edit Kembali</button>
+        <button type="button" class="btn btn-secondary" onclick="saveFromReview()">Simpan Saja</button>
+        <button type="button" class="btn btn-primary" id="btn-upload-now" onclick="executeUploadNow()">Unggah Sekarang</button>
+      </div>
+    </div>
+  </div>
+
+    <!-- CALENDAR RIGHT-CLICK MARKER POPOVER -->
+  <div class="cal-ctx-popover" id="cal-ctx-popover" style="display:none;" onclick="event.stopPropagation();">
+    <div id="cal-ctx-content"></div>
+  </div>
+
+  <div class="toast-container" id="toast-container"></div>
+
+  <script src="/static/js/app.js"></script>
+</body>
+</html>

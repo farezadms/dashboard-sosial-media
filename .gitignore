@@ -1,0 +1,26 @@
+# ===== RAHASIA & DATA LOKAL (JANGAN PERNAH DIUPLOAD KE GITHUB) =====
+.env
+.env.*
+*.env
+data/
+!data/.gitkeep
+
+# ===== FOLDER SCRIPT UPLOAD GITHUB (TIDAK IKUT TERUPLOAD) =====
+GITHUB/
+
+# ===== PYTHON & VIRTUAL ENVIRONMENT =====
+venv/
+.venv/
+env/
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+
+# ===== FILE SEMENTARA & OS =====
+.DS_Store
+Thumbs.db
+desktop.ini
+*.log
+*.zip
+coverage.bat
