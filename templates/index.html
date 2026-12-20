@@ -8,7 +8,13 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;500;600;700&family=Poppins:wght@500;600;700&display=swap" rel="stylesheet" />
+  <link id="dyn-favicon-ico" rel="shortcut icon" href="/static/favicon-light.ico?v=3" />
+  <link id="dyn-favicon-png" rel="icon" type="image/png" sizes="32x32" href="/static/icon-light-32.png?v=3" />
+  <link id="dyn-favicon-svg" rel="icon" type="image/svg+xml" href="/static/favicon-light.svg?v=3" />
+  <link rel="apple-touch-icon" href="/static/icon-192.png" />
+  <link rel="manifest" href="/static/manifest.json" />
   <link rel="stylesheet" href="/static/css/style.css" />
+  <link rel="stylesheet" href="/static/css/server-ui.css" />
 </head>
 <body>
   <!-- TOP GLOBAL HEADER -->
@@ -19,6 +25,10 @@
       </div>
     </div>
     <div class="topbar-right">
+      <div class="server-status-pill online" id="server-status-pill" title="Status koneksi ke server aplikasi">
+        <span class="srv-dot"></span>
+        <span id="server-status-text">Server Online</span>
+      </div>
       <button type="button" class="theme-icon-btn" id="btn-theme-toggle" onclick="toggleTheme()" title="Ubah Mode Gelap / Terang" aria-label="Ubah Mode Gelap atau Terang">
         <svg id="icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
           <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" />
@@ -257,9 +267,27 @@
             <div class="card reveal-item" style="--d:180ms;">
               <div class="card-title-row">
                 <h3 class="card-title">2. Sumber Folder &amp; File Media</h3>
-                <button type="button" class="btn-link" id="btn-use-sample" onclick="useSampleFolder()">Gunakan Folder Contoh</button>
+                <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+                  <input type="file" id="input-remote-upload" multiple accept="image/*,video/*" style="display:none;" onchange="handleRemoteMediaUpload(event)" />
+                  <button type="button" class="btn btn-outline" id="btn-remote-upload" style="padding:5px 11px; font-size:12px;" onclick="triggerRemoteMediaUpload()">+ Upload dari Perangkat</button>
+                  <button type="button" class="btn-link" id="btn-use-sample" onclick="useSampleFolder()">Gunakan Folder Contoh</button>
+                </div>
               </div>
-              <div class="folder-input-row">
+              <div class="remote-dropzone" id="remote-dropzone" onclick="triggerRemoteMediaUpload()">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                  <polyline points="17 8 12 3 7 8" />
+                  <line x1="12" y1="3" x2="12" y2="15" />
+                </svg>
+                <div class="remote-dropzone-text">
+                  <strong>Tarik &amp; Lepas foto/video ke sini</strong> atau klik untuk pilih dari laptop/HP
+                </div>
+                <span class="remote-dropzone-sub">Mendukung JPG, PNG, WEBP, GIF, MP4, MOV (langsung tersimpan ke server)</span>
+              </div>
+
+              <details class="local-folder-details">
+                <summary>Atau pilih dari Folder Lokal Server (Opsional)</summary>
+                <div class="folder-input-row" style="margin-top:8px;">
                 <input
                   type="text"
                   id="input-folder-path"
@@ -274,6 +302,7 @@
                 </button>
               </div>
               <p class="helper-text" id="folder-status-text">Klik ikon folder untuk memilih folder dan otomatis memindai semua media (JPG, PNG, GIF, WEBP, MP4, MOV, dll).</p>
+              </details>
 
               <div class="media-grid" id="media-grid"></div>
             </div>

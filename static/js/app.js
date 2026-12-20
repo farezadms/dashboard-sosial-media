@@ -251,10 +251,22 @@ function toggleTheme() {
   }, 1050);
 }
 
+function updateDynamicFavicon(theme) {
+  const mode = theme === "dark" ? "dark" : "light";
+  const ts = "v3_" + mode;
+  const ico = document.getElementById("dyn-favicon-ico");
+  const png = document.getElementById("dyn-favicon-png");
+  const svg = document.getElementById("dyn-favicon-svg");
+  if (ico) ico.href = `/static/favicon-${mode}.ico?${ts}`;
+  if (png) png.href = `/static/icon-${mode}-32.png?${ts}`;
+  if (svg) svg.href = `/static/favicon-${mode}.svg?${ts}`;
+}
+
 function applyTheme(theme) {
   document.documentElement.setAttribute("data-theme", theme);
   const metaTc = document.getElementById("meta-theme-color");
   if (metaTc) metaTc.setAttribute("content", theme === "dark" ? "#0a0a0a" : "#0284c7");
+  updateDynamicFavicon(theme);
   const moon = document.getElementById("icon-moon");
   const sun = document.getElementById("icon-sun");
   if (theme === "dark") {
@@ -2378,3 +2390,130 @@ async function deleteLocationPreset(idx) {
     }
   } catch (_) {}
 }
+
+
+// ================= V31: REMOTE BROWSER MEDIA UPLOAD (LINUX / TAILSCALE) =================
+function triggerRemoteMediaUpload() {
+  if (state.isReadOnlyDate) return;
+  const inp = document.getElementById("input-remote-upload");
+  if (inp) {
+    inp.value = "";
+    inp.click();
+  }
+}
+
+async function handleRemoteMediaUpload(e) {
+  const files = e.target?.files;
+  if (!files || !files.length) return;
+  const btn = document.getElementById("btn-remote-upload");
+  const dateVal = document.getElementById("input-date")?.value || state.selectedDate || getTodayWIT();
+
+  const formData = new FormData();
+  formData.append("date", dateVal);
+  for (let i = 0; i < files.length; i++) {
+    formData.append("files", files[i]);
+  }
+
+  if (btn) {
+    btn.disabled = true;
+    btn.textContent = "Mengunggah...";
+  }
+  try {
+    const res = await fetch("/api/upload-media", {
+      method: "POST",
+      body: formData
+    });
+    const data = await res.json();
+    if (btn) {
+      btn.disabled = false;
+      btn.textContent = "+ Upload dari Perangkat";
+    }
+    if (!data.ok) {
+      showToast(data.error || "Gagal mengunggah media.", "error");
+      return;
+    }
+
+    document.getElementById("input-folder-path").value = data.folder_path;
+    await scanFolder(true, true);
+
+    // Auto-select newly uploaded files
+    const uploaded = data.uploaded_files || [];
+    if (state.primaryType === "story") {
+      if (uploaded.length) state.selectedMedia = [uploaded[0]];
+    } else {
+      uploaded.forEach(fn => {
+        if (!state.selectedMedia.includes(fn) && state.selectedMedia.length < 10) {
+          state.selectedMedia.push(fn);
+        }
+      });
+    }
+    updateDynamicTypeUI();
+    renderMediaGrid();
+    onEditorChange();
+    showToast(data.message || "Media berhasil diunggah ke server.", "success");
+  } catch (_) {
+    if (btn) {
+      btn.disabled = false;
+      btn.textContent = "+ Upload dari Perangkat";
+    }
+    showToast("Gagal menghubungi server untuk upload media.", "error");
+  }
+}
+
+
+// ================= V35: SERVER-READY UI/UX (DRAG-DROP & HEALTH MONITOR) =================
+function initServerDropzone() {
+  const dz = document.getElementById("remote-dropzone");
+  if (!dz) return;
+
+  ["dragenter", "dragover"].forEach(ev => {
+    dz.addEventListener(ev, (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      if (!state.isReadOnlyDate) dz.classList.add("drag-over");
+    });
+  });
+
+  ["dragleave", "drop"].forEach(ev => {
+    dz.addEventListener(ev, (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      dz.classList.remove("drag-over");
+    });
+  });
+
+  dz.addEventListener("drop", (e) => {
+    if (state.isReadOnlyDate) return;
+    const files = e.dataTransfer?.files;
+    if (files && files.length) {
+      handleRemoteMediaUpload({ target: { files } });
+    }
+  });
+}
+
+async function checkServerHealth() {
+  const pill = document.getElementById("server-status-pill");
+  const txt = document.getElementById("server-status-text");
+  if (!pill || !txt) return;
+  try {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 5000);
+    const res = await fetch("/api/health", { signal: controller.signal, cache: "no-store" });
+    clearTimeout(timer);
+    if (res.ok) {
+      pill.classList.add("online");
+      pill.classList.remove("offline");
+      txt.textContent = "Server Online";
+      return;
+    }
+  } catch (_) {}
+  pill.classList.remove("online");
+  pill.classList.add("offline");
+  txt.textContent = "Server Terputus";
+}
+
+document.addEventListener("DOMContentLoaded", () => {
+  initServerDropzone();
+  checkServerHealth();
+  setInterval(checkServerHealth, 25000);
+});

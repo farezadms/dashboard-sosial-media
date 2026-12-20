@@ -1,0 +1,172 @@
+/* =========================================================
+   V35: SERVER-READY UI/UX (DRAG-DROP, HEALTH PILL, MOBILE)
+   ========================================================= */
+
+.topbar-right {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.server-status-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 600;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text-muted);
+  user-select: none;
+}
+
+.server-status-pill .srv-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #9ca3af;
+}
+
+.server-status-pill.online .srv-dot {
+  background: #22c55e;
+  box-shadow: 0 0 6px rgba(34, 197, 94, 0.65);
+}
+
+.server-status-pill.offline {
+  border-color: rgba(239, 68, 68, 0.45);
+  color: #ef4444;
+}
+
+.server-status-pill.offline .srv-dot {
+  background: #ef4444;
+  box-shadow: 0 0 6px rgba(239, 68, 68, 0.65);
+}
+
+/* Drag & Drop Upload Zone */
+.remote-dropzone {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 18px 14px;
+  margin-bottom: 12px;
+  border: 1.5px dashed var(--border);
+  border-radius: 12px;
+  background: var(--bg-soft, rgba(128, 128, 128, 0.04));
+  cursor: pointer;
+  text-align: center;
+  transition: border-color 0.2s ease, background-color 0.2s ease, transform 0.15s ease;
+}
+
+.remote-dropzone svg {
+  width: 24px;
+  height: 24px;
+  color: var(--accent, #0284c7);
+}
+
+.remote-dropzone-text {
+  font-size: 13px;
+  color: var(--text);
+}
+
+.remote-dropzone-sub {
+  font-size: 11.5px;
+  color: var(--text-muted);
+}
+
+.remote-dropzone:hover,
+.remote-dropzone.drag-over {
+  border-color: var(--accent, #0284c7);
+  background: rgba(14, 165, 233, 0.07);
+}
+
+[data-theme="dark"] .remote-dropzone:hover,
+[data-theme="dark"] .remote-dropzone.drag-over {
+  border-color: #fb923c;
+  background: rgba(251, 146, 60, 0.08);
+}
+
+[data-theme="dark"] .remote-dropzone svg {
+  color: #fb923c;
+}
+
+.local-folder-details {
+  margin-bottom: 10px;
+}
+
+.local-folder-details summary {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-muted);
+  cursor: pointer;
+  user-select: none;
+}
+
+/* Mobile & Tablet Responsiveness (Tailscale on Phone/Tablet) */
+@media (max-width: 900px) {
+  .app-shell {
+    flex-direction: column !important;
+  }
+
+  .sidebar {
+    width: 100% !important;
+    min-width: 100% !important;
+    height: auto !important;
+    position: relative !important;
+    padding: 12px 14px !important;
+    border-right: none !important;
+    border-bottom: 1px solid var(--border) !important;
+  }
+
+  .sidebar-nav {
+    display: flex !important;
+    flex-direction: row !important;
+    flex-wrap: wrap !important;
+    gap: 6px !important;
+    margin-top: 10px !important;
+  }
+
+  .sidebar-nav .nav-label {
+    display: none !important;
+  }
+
+  .sidebar-nav .nav-btn {
+    flex: 1 1 auto !important;
+    justify-content: center !important;
+    padding: 8px 10px !important;
+  }
+
+  .sidebar-footer {
+    margin-top: 10px !important;
+    padding-top: 10px !important;
+  }
+
+  .main-area {
+    padding: 14px !important;
+    margin-left: 0 !important;
+  }
+
+  .editor-layout,
+  .config-grid,
+  .insight-charts-grid {
+    grid-template-columns: 1fr !important;
+  }
+
+  .stats-grid,
+  .insight-kpi-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  }
+
+  .top-header {
+    flex-direction: column !important;
+    align-items: flex-start !important;
+    gap: 10px !important;
+  }
+
+  .retro-clock-text {
+    font-size: 11px !important;
+  }
+}

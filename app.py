@@ -17,6 +17,7 @@ BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 DATA_DIR = os.path.join(BASE_DIR, "data")
 SAMPLE_MEDIA_DIR = os.path.join(BASE_DIR, "sample_media")
 MEDIA_VAULT_DIR = os.path.join(DATA_DIR, "media_vault")
+UPLOADED_MEDIA_DIR = os.path.join(DATA_DIR, "uploaded_media")
 CONFIG_FILE = os.path.join(DATA_DIR, "config.json")
 POSTS_FILE = os.path.join(DATA_DIR, "posts.json")
 
@@ -36,6 +37,7 @@ PUBLISH_LOCK = threading.Lock()
 os.makedirs(DATA_DIR, exist_ok=True)
 os.makedirs(SAMPLE_MEDIA_DIR, exist_ok=True)
 os.makedirs(MEDIA_VAULT_DIR, exist_ok=True)
+os.makedirs(UPLOADED_MEDIA_DIR, exist_ok=True)
 
 app = Flask(__name__)
 
@@ -885,6 +887,19 @@ def auto_publish_scheduler_loop():
             pass
 
 
+@app.route("/api/health", methods=["GET"])
+def api_health():
+    return jsonify({"ok": True, "time_wit": now_wit_str()})
+
+
+@app.route("/favicon.ico")
+def favicon():
+    ico = os.path.join(BASE_DIR, "static", "favicon.ico")
+    if os.path.isfile(ico):
+        return send_file(ico, mimetype="image/vnd.microsoft.icon")
+    abort(404)
+
+
 @app.route("/")
 def index():
     return render_template("index.html")
@@ -1559,6 +1574,49 @@ def api_scan_folder():
     return jsonify({"ok": True, "resolved_path": folder, "count": len(files), "files": files})
 
 
+
+
+@app.route("/api/upload-media", methods=["POST"])
+def api_upload_media():
+    """Accepts multipart media uploads from remote browsers (Linux/Tailscale mode)."""
+    files = request.files.getlist("files")
+    if not files:
+        return jsonify({"ok": False, "error": "Tidak ada file yang dipilih."}), 400
+
+    date_folder = (request.form.get("date") or now_wit().strftime("%Y-%m-%d")).strip()
+    date_folder = re.sub(r"[^0-9_-]", "", date_folder) or now_wit().strftime("%Y-%m-%d")
+    target_dir = os.path.join(UPLOADED_MEDIA_DIR, date_folder)
+    os.makedirs(target_dir, exist_ok=True)
+
+    saved_names = []
+    for f in files:
+        orig = os.path.basename(f.filename or "").strip()
+        if not orig:
+            continue
+        ext = os.path.splitext(orig)[1].lower()
+        if ext not in ALLOWED_EXTENSIONS:
+            continue
+        safe_base = re.sub(r"[^a-zA-Z0-9._-]", "_", os.path.splitext(orig)[0])[:60] or "media"
+        final_name = f"{safe_base}{ext}"
+        dest = os.path.join(target_dir, final_name)
+        if os.path.exists(dest):
+            final_name = f"{safe_base}_{uuid.uuid4().hex[:5]}{ext}"
+            dest = os.path.join(target_dir, final_name)
+        f.save(dest)
+        saved_names.append(final_name)
+
+    if not saved_names:
+        return jsonify({"ok": False, "error": "Format file tidak didukung (gunakan JPG, PNG, WEBP, GIF, MP4, MOV)."}), 400
+
+    rel_folder = f"data/uploaded_media/{date_folder}"
+    return jsonify({
+        "ok": True,
+        "folder_path": rel_folder,
+        "uploaded_files": saved_names,
+        "message": f"{len(saved_names)} file berhasil diunggah ke server."
+    })
+
+
 @app.route("/api/media", methods=["GET"])
 def api_serve_media():
     folder_raw = request.args.get("folder", "")
@@ -2198,7 +2256,9 @@ if __name__ == "__main__":
 
     print("===================================================================")
     print("  Dashboard Pengaturan Sosial Media Stasiun Geofisika Saumlaki")
-    print("  Server aktif di: http://127.0.0.1:5050")
+    bind_host = os.environ.get("IG_HOST", "0.0.0.0")
+    bind_port = int(os.environ.get("IG_PORT", "5050"))
+    print(f"  Server aktif di: http://{bind_host}:{bind_port} (Lokal: http://127.0.0.1:{bind_port})")
     print("  Tekan CTRL+C untuk menghentikan server.")
     print("===================================================================")
-    app.run(host="127.0.0.1", port=5050, debug=False)
+    app.run(host=bind_host, port=bind_port, debug=False)
