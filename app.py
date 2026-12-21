@@ -33,6 +33,8 @@ WIT_TZ = timezone(timedelta(hours=9))
 DATA_LOCK = threading.Lock()
 PUBLISHING_IDS = set()
 PUBLISH_LOCK = threading.Lock()
+SCHEDULER_STARTED_AT = ""
+SCHEDULER_LAST_TICK = ""
 
 os.makedirs(DATA_DIR, exist_ok=True)
 os.makedirs(SAMPLE_MEDIA_DIR, exist_ok=True)
@@ -40,6 +42,14 @@ os.makedirs(MEDIA_VAULT_DIR, exist_ok=True)
 os.makedirs(UPLOADED_MEDIA_DIR, exist_ok=True)
 
 app = Flask(__name__)
+app.config["MAX_CONTENT_LENGTH"] = 250 * 1024 * 1024  # 250 MB untuk upload multi-file/video jarak jauh
+
+
+@app.after_request
+def add_api_cache_headers(resp):
+    if request.path.startswith("/api/"):
+        resp.headers["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0"
+    return resp
 
 
 def now_wit():
@@ -137,8 +147,12 @@ def read_json(path, default_val):
 
 
 def write_json(path, data):
-    with open(path, "w", encoding="utf-8") as f:
+    tmp_path = f"{path}.{uuid.uuid4().hex[:6]}.tmp"
+    with open(tmp_path, "w", encoding="utf-8") as f:
         json.dump(data, f, indent=2, ensure_ascii=False)
+        f.flush()
+        os.fsync(f.fileno())
+    os.replace(tmp_path, path)
 
 
 def read_all_records():
@@ -188,7 +202,10 @@ def get_config_data():
         "telegram_chat_id": "",
         "telegram_template": "REMINDER\nBesok adalah {penanda} ({tanggal}), material postingan belum dibuat/terjadwal. Harap bisa ditindaklanjuti.",
         "telegram_sent_log": {},
-        "token_expires_at": ""
+        "token_expires_at": "",
+        "ui_style": "default",
+        "liquid_glass_opacity": 35,
+        "color_palette": "default"
     }
     cfg = read_json(CONFIG_FILE, default_cfg)
     for k, v in default_cfg.items():
@@ -852,9 +869,13 @@ def execute_live_publish(post, cfg):
 
 # ================= BACKGROUND AUTO-PUBLISH SCHEDULER (WIT) =================
 def auto_publish_scheduler_loop():
+    global SCHEDULER_STARTED_AT, SCHEDULER_LAST_TICK
+    SCHEDULER_STARTED_AT = now_wit_str()
+    SCHEDULER_LAST_TICK = SCHEDULER_STARTED_AT
     while True:
         try:
             time.sleep(30)
+            SCHEDULER_LAST_TICK = now_wit_str()
             cfg = get_config_data()
             posts, snap_obj = split_posts_and_snapshots(read_all_records())
             changed = False
@@ -889,11 +910,79 @@ def auto_publish_scheduler_loop():
 
 @app.route("/api/health", methods=["GET"])
 def api_health():
-    return jsonify({"ok": True, "time_wit": now_wit_str()})
+    deep = request.args.get("deep", "0") == "1"
+    cfg = get_config_data()
+    scheduler_ok = bool(SCHEDULER_STARTED_AT)
+    storage_ok = os.path.isdir(DATA_DIR) and os.access(DATA_DIR, os.W_OK)
+
+    ig_user_id = (cfg.get("ig_user_id") or cfg.get("api_username") or "").strip()
+    access_token = (cfg.get("api_key") or "").strip()
+    ig_ok = bool(cfg.get("api_valid") and ig_user_id and access_token)
+
+    if deep and ig_user_id and access_token:
+        try:
+            r = requests.get(
+                f"{GRAPH_API_BASE}/{ig_user_id}",
+                params={"fields": "id", "access_token": access_token},
+                timeout=5
+            )
+            ig_ok = (r.status_code == 200 and "id" in r.json())
+        except Exception:
+            ig_ok = False
+
+    auto_post_ready = bool(scheduler_ok and storage_ok and ig_ok)
+    return jsonify({
+        "ok": True,
+        "auto_post_ready": auto_post_ready,
+        "checks": {
+            "server": True,
+            "scheduler": scheduler_ok,
+            "storage": storage_ok,
+            "instagram_api": ig_ok
+        },
+        "time_wit": now_wit_str()
+    })
+
+
+LOGO_IMAGE_EXTENSIONS = (".png", ".svg", ".webp", ".jpg", ".jpeg", ".ico", ".gif", ".bmp")
+
+
+def find_custom_brand_logo():
+    """Finds any image named 'smi-logo.*' inside templates/ folder."""
+    tpl_dir = os.path.join(BASE_DIR, "templates")
+    if not os.path.isdir(tpl_dir):
+        return None
+    try:
+        for entry in sorted(os.listdir(tpl_dir)):
+            stem, ext = os.path.splitext(entry)
+            if stem.lower() == "smi-logo" and ext.lower() in LOGO_IMAGE_EXTENSIONS:
+                full_p = os.path.join(tpl_dir, entry)
+                if os.path.isfile(full_p):
+                    return full_p
+    except Exception:
+        pass
+    return None
+
+
+@app.route("/api/brand-logo", methods=["GET"])
+def api_brand_logo():
+    logo_path = find_custom_brand_logo()
+    if not logo_path:
+        abort(404)
+    mime, _ = mimetypes.guess_type(logo_path)
+    if logo_path.lower().endswith(".svg"):
+        mime = "image/svg+xml"
+    return send_file(logo_path, mimetype=mime or "image/png")
 
 
 @app.route("/favicon.ico")
 def favicon():
+    custom_logo = find_custom_brand_logo()
+    if custom_logo:
+        mime, _ = mimetypes.guess_type(custom_logo)
+        if custom_logo.lower().endswith(".svg"):
+            mime = "image/svg+xml"
+        return send_file(custom_logo, mimetype=mime or "image/png")
     ico = os.path.join(BASE_DIR, "static", "favicon.ico")
     if os.path.isfile(ico):
         return send_file(ico, mimetype="image/vnd.microsoft.icon")
@@ -902,7 +991,7 @@ def favicon():
 
 @app.route("/")
 def index():
-    return render_template("index.html")
+    return render_template("index.html", has_custom_logo=bool(find_custom_brand_logo()))
 
 
 # ================= CONFIG API =================
@@ -941,8 +1030,56 @@ def api_save_config():
         cfg["telegram_template"] = tpl or "REMINDER\nBesok adalah {penanda} ({tanggal}), material postingan belum dibuat/terjadwal. Harap bisa ditindaklanjuti."
     if "token_expires_at" in payload:
         cfg["token_expires_at"] = str(payload.get("token_expires_at", "")).strip()
-    write_json(CONFIG_FILE, cfg)
+    if "ui_style" in payload:
+        st = str(payload.get("ui_style", "default")).strip()
+        cfg["ui_style"] = st if st in ("default", "liquid_glass") else "default"
+    if "liquid_glass_opacity" in payload:
+        try:
+            op = int(payload.get("liquid_glass_opacity", 35))
+            cfg["liquid_glass_opacity"] = max(1, min(90, op))
+        except Exception:
+            cfg["liquid_glass_opacity"] = 35
+    if "color_palette" in payload:
+        cp = str(payload.get("color_palette", "default")).strip().lower()
+        allowed_palettes = {
+            "default", "deep_navy", "royal_blue", "sky_blue", "natural_green",
+            "lime_green", "sunshine_yellow", "orange_blossom", "piercing_red",
+            "earth_brown", "monochrome"
+        }
+        cfg["color_palette"] = cp if cp in allowed_palettes else "default"
+    with DATA_LOCK:
+        write_json(CONFIG_FILE, cfg)
     return jsonify({"ok": True, "config": cfg})
+
+
+@app.route("/api/config/reset", methods=["POST"])
+def api_reset_config():
+    default_cfg = {
+        "api_username": "",
+        "ig_user_id": "",
+        "api_key": "",
+        "ig_display_handle": "stageof.saumlaki",
+        "followers_count": 0,
+        "default_folder": SAMPLE_MEDIA_DIR,
+        "api_valid": None,
+        "last_checked": "",
+        "last_synced": "",
+        "daily_profile_views": {},
+        "telegram_enabled": False,
+        "telegram_notify_publish": True,
+        "telegram_notify_token": True,
+        "telegram_bot_token": "",
+        "telegram_chat_id": "",
+        "telegram_template": "REMINDER\nBesok adalah {penanda} ({tanggal}), material postingan belum dibuat/terjadwal. Harap bisa ditindaklanjuti.",
+        "telegram_sent_log": {},
+        "token_expires_at": "",
+        "ui_style": "default",
+        "liquid_glass_opacity": 35,
+        "color_palette": "default"
+    }
+    with DATA_LOCK:
+        write_json(CONFIG_FILE, default_cfg)
+    return jsonify({"ok": True, "config": default_cfg, "message": "Konfigurasi berhasil direset."})
 
 
 @app.route("/api/check-api", methods=["POST"])
@@ -1617,6 +1754,33 @@ def api_upload_media():
     })
 
 
+
+
+@app.route("/api/delete-media", methods=["POST"])
+def api_delete_media():
+    """Deletes an uploaded media file safely (only inside data/uploaded_media or data/media_vault)."""
+    payload = request.get_json(silent=True) or {}
+    folder_raw = str(payload.get("folder_path", "")).strip()
+    filename = os.path.basename(str(payload.get("filename", "")).strip())
+    if not filename or "/" in filename or "\\" in filename or ".." in filename:
+        return jsonify({"ok": False, "error": "Nama file tidak valid."}), 400
+
+    folder_abs = os.path.abspath(resolve_folder(folder_raw))
+    target = os.path.abspath(os.path.join(folder_abs, filename))
+    allowed_roots = [os.path.abspath(UPLOADED_MEDIA_DIR), os.path.abspath(MEDIA_VAULT_DIR)]
+    is_managed = any(target.startswith(root + os.sep) for root in allowed_roots)
+
+    deleted_disk = False
+    if is_managed and os.path.isfile(target):
+        try:
+            os.remove(target)
+            deleted_disk = True
+        except Exception as e:
+            return jsonify({"ok": False, "error": f"Gagal menghapus file: {e}"}), 500
+
+    return jsonify({"ok": True, "deleted_disk": deleted_disk, "filename": filename})
+
+
 @app.route("/api/media", methods=["GET"])
 def api_serve_media():
     folder_raw = request.args.get("folder", "")
@@ -2261,4 +2425,4 @@ if __name__ == "__main__":
     print(f"  Server aktif di: http://{bind_host}:{bind_port} (Lokal: http://127.0.0.1:{bind_port})")
     print("  Tekan CTRL+C untuk menghentikan server.")
     print("===================================================================")
-    app.run(host=bind_host, port=bind_port, debug=False)
+    app.run(host=bind_host, port=bind_port, debug=False, threaded=True)

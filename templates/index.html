@@ -8,15 +8,26 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;500;600;700&family=Poppins:wght@500;600;700&display=swap" rel="stylesheet" />
+  {% if has_custom_logo %}
+  <link id="dyn-favicon-ico" rel="shortcut icon" href="/api/brand-logo?v=1" />
+  <link id="dyn-favicon-png" rel="icon" href="/api/brand-logo?v=1" />
+  <link rel="apple-touch-icon" href="/api/brand-logo?v=1" />
+  {% else %}
   <link id="dyn-favicon-ico" rel="shortcut icon" href="/static/favicon-light.ico?v=3" />
   <link id="dyn-favicon-png" rel="icon" type="image/png" sizes="32x32" href="/static/icon-light-32.png?v=3" />
   <link id="dyn-favicon-svg" rel="icon" type="image/svg+xml" href="/static/favicon-light.svg?v=3" />
   <link rel="apple-touch-icon" href="/static/icon-192.png" />
+  {% endif %}
+  <script>window.HAS_CUSTOM_LOGO = {{ 'true' if has_custom_logo else 'false' }};</script>
   <link rel="manifest" href="/static/manifest.json" />
   <link rel="stylesheet" href="/static/css/style.css" />
   <link rel="stylesheet" href="/static/css/server-ui.css" />
 </head>
 <body>
+  <!-- BMKG SUPERGRAFIS WATERMARK (POJOK KIRI ATAS & KANAN BAWAH) -->
+  <div class="bmkg-supergrafis-watermark bmkg-wm-tl" aria-hidden="true"></div>
+  <div class="bmkg-supergrafis-watermark bmkg-wm-br" aria-hidden="true"></div>
+
   <!-- TOP GLOBAL HEADER -->
   <header class="global-topbar">
     <div class="topbar-left">
@@ -25,9 +36,18 @@
       </div>
     </div>
     <div class="topbar-right">
-      <div class="server-status-pill online" id="server-status-pill" title="Status koneksi ke server aplikasi">
-        <span class="srv-dot"></span>
-        <span id="server-status-text">Server Online</span>
+      <div class="env-status-wrap">
+        <button type="button" class="server-status-pill online" id="server-status-pill" onclick="runEnvironmentCheck(event)" title="Periksa koneksi &amp; kesiapan auto-post">
+          <span class="srv-dot"></span>
+          <span id="server-status-text">Server Online</span>
+        </button>
+        <div class="env-check-popover" id="env-check-popover" style="display:none;" onclick="event.stopPropagation();">
+          <div class="env-pop-head">
+            <span>Status Environment</span>
+            <span class="env-pop-badge" id="env-pop-badge">Siap</span>
+          </div>
+          <div class="env-pop-list" id="env-pop-list"></div>
+        </div>
       </div>
       <button type="button" class="theme-icon-btn" id="btn-theme-toggle" onclick="toggleTheme()" title="Ubah Mode Gelap / Terang" aria-label="Ubah Mode Gelap atau Terang">
         <svg id="icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
@@ -53,6 +73,20 @@
     <aside class="sidebar">
       <div class="brand">
         <div class="brand-logo" aria-hidden="true">
+          {% if has_custom_logo %}
+          <img src="/api/brand-logo" alt="Logo" class="brand-logo-custom" onerror="this.style.display='none';this.nextElementSibling.style.display='block';" />
+          <svg viewBox="0 0 36 36" fill="none" style="display:none;">
+            <rect width="36" height="36" rx="10" fill="url(#skyGrad)" />
+            <path d="M8 21c2.5-4.5 5-4.5 7.5 0s5 4.5 7.5 0 2.5-3 3.5-3.5" stroke="#fff" stroke-width="2.4" stroke-linecap="round" />
+            <circle cx="12.5" cy="12" r="2.1" fill="#fff" />
+            <defs>
+              <linearGradient id="skyGrad" x1="0" y1="0" x2="36" y2="36">
+                <stop offset="0%" stop-color="var(--logo-grad-1)" />
+                <stop offset="100%" stop-color="var(--logo-grad-2)" />
+              </linearGradient>
+            </defs>
+          </svg>
+          {% else %}
           <svg viewBox="0 0 36 36" fill="none">
             <rect width="36" height="36" rx="10" fill="url(#skyGrad)" />
             <path d="M8 21c2.5-4.5 5-4.5 7.5 0s5 4.5 7.5 0 2.5-3 3.5-3.5" stroke="#fff" stroke-width="2.4" stroke-linecap="round" />
@@ -64,6 +98,7 @@
               </linearGradient>
             </defs>
           </svg>
+          {% endif %}
         </div>
         <div class="brand-text">
           <span class="brand-title">Dashboard Pengaturan Sosial Media</span>
@@ -263,46 +298,48 @@
               </div>
             </div>
 
-            <!-- 2. SUMBER FOLDER & MEDIA -->
+            <!-- 2. SUMBER MEDIA -->
             <div class="card reveal-item" style="--d:180ms;">
               <div class="card-title-row">
-                <h3 class="card-title">2. Sumber Folder &amp; File Media</h3>
-                <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
-                  <input type="file" id="input-remote-upload" multiple accept="image/*,video/*" style="display:none;" onchange="handleRemoteMediaUpload(event)" />
-                  <button type="button" class="btn btn-outline" id="btn-remote-upload" style="padding:5px 11px; font-size:12px;" onclick="triggerRemoteMediaUpload()">+ Upload dari Perangkat</button>
-                  <button type="button" class="btn-link" id="btn-use-sample" onclick="useSampleFolder()">Gunakan Folder Contoh</button>
-                </div>
+                <h3 class="card-title">2. Sumber Media</h3>
+                <button type="button" class="btn btn-outline btn-folder-pick" id="btn-pick-folder-device" onclick="triggerRemoteFolderUpload()">Pilih Folder</button>
               </div>
+              <input type="file" id="input-remote-upload" multiple accept="image/*,video/*" style="display:none;" onchange="handleRemoteMediaUpload(event)" />
+              <input type="file" id="input-remote-folder" webkitdirectory directory multiple style="display:none;" onchange="handleRemoteMediaUpload(event)" />
+
               <div class="remote-dropzone" id="remote-dropzone" onclick="triggerRemoteMediaUpload()">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+                <svg id="dropzone-icon-upload" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
                   <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
                   <polyline points="17 8 12 3 7 8" />
                   <line x1="12" y1="3" x2="12" y2="15" />
                 </svg>
+                <svg id="dropzone-icon-hourglass" class="hourglass-spinner" style="display:none;" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M5 2h14" />
+                  <path d="M5 22h14" />
+                  <path d="M17 2v4.5a5 5 0 0 1-2.2 4.15L12 12.5l-2.8-1.85A5 5 0 0 1 7 6.5V2" />
+                  <path d="M7 22v-4.5a5 5 0 0 1 2.2-4.15L12 11.5l2.8 1.85A5 5 0 0 1 17 17.5V22" />
+                </svg>
                 <div class="remote-dropzone-text">
-                  <strong>Tarik &amp; Lepas foto/video ke sini</strong> atau klik untuk pilih dari laptop/HP
+                  <strong id="dropzone-label">Unggah Media</strong>
                 </div>
-                <span class="remote-dropzone-sub">Mendukung JPG, PNG, WEBP, GIF, MP4, MOV (langsung tersimpan ke server)</span>
+                <span class="remote-dropzone-sub" id="dropzone-sub">JPG, PNG, WEBP, GIF, MP4, MOV</span>
               </div>
 
-              <details class="local-folder-details">
-                <summary>Atau pilih dari Folder Lokal Server (Opsional)</summary>
-                <div class="folder-input-row" style="margin-top:8px;">
+              <div class="folder-input-row">
                 <input
                   type="text"
                   id="input-folder-path"
                   class="input"
-                  placeholder="Klik ikon folder di kanan untuk memilih folder media..."
+                  placeholder="Direktori media..."
                   onkeydown="if(event.key==='Enter'){event.preventDefault();scanFolder(false, false);}"
                 />
-                <button type="button" class="folder-icon-btn" id="btn-browse-folder" onclick="browseAndScanFolder()" title="Pilih Folder &amp; Scan Otomatis">
+                <button type="button" class="folder-icon-btn" id="btn-browse-folder" onclick="browseAndScanFolder()" title="Pilih Direktori">
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
                     <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z" />
                   </svg>
                 </button>
               </div>
-              <p class="helper-text" id="folder-status-text">Klik ikon folder untuk memilih folder dan otomatis memindai semua media (JPG, PNG, GIF, WEBP, MP4, MOV, dll).</p>
-              </details>
+              <p class="helper-text" id="folder-status-text"></p>
 
               <div class="media-grid" id="media-grid"></div>
             </div>
@@ -560,6 +597,92 @@
             <h3 class="card-title">Preferensi Tampilan &amp; Folder</h3>
 
             <div class="form-group">
+              <label class="field-label">Tema Antarmuka</label>
+              <div class="theme-style-picker" id="cfg-ui-style-picker">
+                <button type="button" class="theme-style-opt active" data-style="default" onclick="selectUiStyle('default')">
+                  <span class="ts-title">Default</span>
+                  <span class="ts-sub">Klasik &amp; Kontras</span>
+                </button>
+                <button type="button" class="theme-style-opt" data-style="liquid_glass" onclick="selectUiStyle('liquid_glass')">
+                  <span class="ts-title">Liquid Glass</span>
+                  <span class="ts-sub">Transparan Modern</span>
+                </button>
+              </div>
+              <div class="lg-opacity-wrap" id="lg-opacity-control">
+                <div class="lg-opacity-head">
+                  <label for="cfg-lg-opacity" class="field-label" style="margin:0;">Opasitas Liquid Glass</label>
+                  <span class="lg-opacity-val" id="cfg-lg-opacity-val">35%</span>
+                </div>
+                <input
+                  type="range"
+                  id="cfg-lg-opacity"
+                  class="lg-opacity-slider"
+                  min="1"
+                  max="90"
+                  step="1"
+                  value="35"
+                  oninput="onLiquidGlassOpacityInput(this.value)"
+                  onchange="saveLiquidGlassOpacity(this.value)"
+                />
+                <div class="lg-opacity-ticks">
+                  <span>Bening</span>
+                  <span>Seimbang</span>
+                  <span>Pekat</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="form-group">
+              <label class="field-label">Warna</label>
+              <div class="bmkg-palette-grid" id="cfg-color-palette-picker">
+                <button type="button" class="pal-swatch active" data-palette="default" onclick="selectColorPalette('default')" title="Default">
+                  <span class="pal-dot" style="background:linear-gradient(135deg,#0284c7,#16a34a);"></span>
+                  <span>Default</span>
+                </button>
+                <button type="button" class="pal-swatch" data-palette="deep_navy" onclick="selectColorPalette('deep_navy')" title="Deep Navy (#182168)">
+                  <span class="pal-dot" style="background:#182168;"></span>
+                  <span>Deep Navy</span>
+                </button>
+                <button type="button" class="pal-swatch" data-palette="royal_blue" onclick="selectColorPalette('royal_blue')" title="Royal Blue (#1A499A)">
+                  <span class="pal-dot" style="background:#1A499A;"></span>
+                  <span>Royal Blue</span>
+                </button>
+                <button type="button" class="pal-swatch" data-palette="sky_blue" onclick="selectColorPalette('sky_blue')" title="Sky Blue (#4D99D3)">
+                  <span class="pal-dot" style="background:#4D99D3;"></span>
+                  <span>Sky Blue</span>
+                </button>
+                <button type="button" class="pal-swatch" data-palette="natural_green" onclick="selectColorPalette('natural_green')" title="Natural Green (#60A945)">
+                  <span class="pal-dot" style="background:#60A945;"></span>
+                  <span>Natural Green</span>
+                </button>
+                <button type="button" class="pal-swatch" data-palette="lime_green" onclick="selectColorPalette('lime_green')" title="Lime Green (#8DC341)">
+                  <span class="pal-dot" style="background:#8DC341;"></span>
+                  <span>Lime Green</span>
+                </button>
+                <button type="button" class="pal-swatch" data-palette="sunshine_yellow" onclick="selectColorPalette('sunshine_yellow')" title="Sunshine Yellow (#FAC016)">
+                  <span class="pal-dot" style="background:#FAC016;"></span>
+                  <span>Sunshine</span>
+                </button>
+                <button type="button" class="pal-swatch" data-palette="orange_blossom" onclick="selectColorPalette('orange_blossom')" title="Orange Blossom (#FF6700)">
+                  <span class="pal-dot" style="background:#FF6700;"></span>
+                  <span>Orange</span>
+                </button>
+                <button type="button" class="pal-swatch" data-palette="piercing_red" onclick="selectColorPalette('piercing_red')" title="Piercing Red (#DD101A)">
+                  <span class="pal-dot" style="background:#DD101A;"></span>
+                  <span>Red</span>
+                </button>
+                <button type="button" class="pal-swatch" data-palette="earth_brown" onclick="selectColorPalette('earth_brown')" title="Earth Brown (#7F4924)">
+                  <span class="pal-dot" style="background:#7F4924;"></span>
+                  <span>Earth Brown</span>
+                </button>
+                <button type="button" class="pal-swatch" data-palette="monochrome" onclick="selectColorPalette('monochrome')" title="Monochrome (#000000 / #E6E7E8)">
+                  <span class="pal-dot" style="background:linear-gradient(135deg,#000000 50%,#E6E7E8 50%);"></span>
+                  <span>Monochrome</span>
+                </button>
+              </div>
+            </div>
+
+            <div class="form-group">
               <label for="cfg-ig-handle" class="field-label">Username Tampilan di Preview</label>
               <input type="text" id="cfg-ig-handle" class="input" placeholder="stageof.saumlaki" />
             </div>
@@ -576,7 +699,8 @@
               </div>
             </div>
 
-            <div class="config-btn-row">
+            <div class="config-btn-row" style="justify-content:space-between;">
+              <button type="button" class="btn btn-danger-outline" onclick="openResetConfigModal()">Reset</button>
               <button type="button" class="btn btn-primary" onclick="saveConfig()">Simpan Preferensi</button>
             </div>
           </div>
@@ -612,11 +736,11 @@
 
               <div class="tg-sub-options">
                 <label class="tg-sub-opt">
-                  <input type="checkbox" id="cfg-tg-notify-publish" checked />
+                  <input type="checkbox" id="cfg-tg-notify-publish" checked onchange="autoSaveTelegramPrefs()" />
                   <span>Kirim notifikasi status Auto-Publish (Sukses / Gagal)</span>
                 </label>
                 <label class="tg-sub-opt">
-                  <input type="checkbox" id="cfg-tg-notify-token" checked />
+                  <input type="checkbox" id="cfg-tg-notify-token" checked onchange="autoSaveTelegramPrefs()" />
                   <span>Kirim peringatan Token IG mendekati kedaluwarsa (H-7, H-3, H-1)</span>
                 </label>
               </div>
@@ -812,6 +936,40 @@
     <!-- CALENDAR RIGHT-CLICK MARKER POPOVER -->
   <div class="cal-ctx-popover" id="cal-ctx-popover" style="display:none;" onclick="event.stopPropagation();">
     <div id="cal-ctx-content"></div>
+  </div>
+
+  <!-- MODAL RESET KONFIGURASI (2 TAHAP + TIMER 3S) -->
+  <div class="modal-backdrop" id="modal-reset-config" style="display:none;" onclick="if(event.target===this) closeResetConfigModal();">
+    <div class="modal-dialog reset-modal-dialog">
+      <div id="reset-step-1">
+        <div class="modal-header">
+          <div>
+            <h3 class="modal-title">Apakah Anda yakin mereset konfigurasi tercatat?</h3>
+          </div>
+        </div>
+        <div class="modal-body">
+          <p class="reset-desc">Tindakan ini akan menghapus data berikut:</p>
+          <ul class="reset-items-list" id="reset-items-list"></ul>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline" onclick="closeResetConfigModal()">Batal</button>
+          <button type="button" class="btn btn-danger" onclick="proceedResetStep2()">Iya, Lanjut</button>
+        </div>
+      </div>
+
+      <div id="reset-step-2" style="display:none;">
+        <div class="modal-header">
+          <div>
+            <h3 class="modal-title">Anda yakin?</h3>
+            <p class="modal-sub">Konfigurasi yang sudah dihapus tidak dapat dikembalikan.</p>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline" onclick="closeResetConfigModal()">Nanti dulu</button>
+          <button type="button" class="btn btn-danger" id="btn-confirm-reset-final" disabled onclick="executeResetConfig()">Ya (3s)</button>
+        </div>
+      </div>
+    </div>
   </div>
 
   <div class="toast-container" id="toast-container"></div>

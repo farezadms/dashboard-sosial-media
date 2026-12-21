@@ -100,6 +100,11 @@ function getTodayWIT() {
   return getWITParts().isoDate;
 }
 
+function getTomorrowWIT() {
+  const d = new Date(Date.now() + 86400000);
+  return getWITParts(d).isoDate;
+}
+
 function isVerifiedUploaded(post) {
   return Boolean(post && post.status === "uploaded" && (post.ig_media_id || post.synced_live));
 }
@@ -201,6 +206,11 @@ document.addEventListener("click", (e) => {
   if (locDrop && locWrap && !locWrap.contains(e.target)) {
     locDrop.style.display = "none";
   }
+  const envWrap = document.querySelector(".env-status-wrap");
+  const envPop = document.getElementById("env-check-popover");
+  if (envPop && envWrap && !envWrap.contains(e.target)) {
+    envPop.style.display = "none";
+  }
 });
 
 document.addEventListener("keydown", (e) => {
@@ -228,7 +238,13 @@ document.addEventListener("DOMContentLoaded", async () => {
 // ================= THEME =================
 function initTheme() {
   const saved = localStorage.getItem("bmkg_ig_theme") || "light";
+  const savedStyle = localStorage.getItem("bmkg_ig_ui_style") || "default";
+  const savedOp = Number(localStorage.getItem("bmkg_ig_lg_opacity") || 35);
+  const savedPal = localStorage.getItem("bmkg_ig_palette") || "default";
   applyTheme(saved);
+  applyLiquidGlassOpacity(savedOp);
+  applyColorPalette(savedPal, false);
+  applyUiStyle(savedStyle);
 }
 
 let themeTimer = null;
@@ -252,6 +268,7 @@ function toggleTheme() {
 }
 
 function updateDynamicFavicon(theme) {
+  if (window.HAS_CUSTOM_LOGO) return;
   const mode = theme === "dark" ? "dark" : "light";
   const ts = "v3_" + mode;
   const ico = document.getElementById("dyn-favicon-ico");
@@ -346,6 +363,18 @@ async function loadConfig() {
     if (data.ok) {
       state.config = data.config;
       state.sampleMediaDir = data.sample_media_dir || "";
+      if (typeof state.config.liquid_glass_opacity === "number") {
+        applyLiquidGlassOpacity(state.config.liquid_glass_opacity);
+        localStorage.setItem("bmkg_ig_lg_opacity", String(state.config.liquid_glass_opacity));
+      }
+      if (state.config.ui_style) {
+        applyUiStyle(state.config.ui_style);
+        localStorage.setItem("bmkg_ig_ui_style", state.config.ui_style);
+      }
+      if (state.config.color_palette) {
+        applyColorPalette(state.config.color_palette, false);
+        localStorage.setItem("bmkg_ig_palette", state.config.color_palette);
+      }
       updateSidebarApiStatus();
     }
   } catch (err) {
@@ -600,8 +629,9 @@ async function resetEditorForCurrentDate() {
   document.getElementById("input-hashtags").value = "";
   document.getElementById("input-location").value = "";
   if (document.getElementById("input-location-id")) document.getElementById("input-location-id").value = "";
-  document.getElementById("input-date").value = state.selectedDate;
-  document.getElementById("input-time").value = suggestNextTime(datePosts);
+  const isFirstDeployEmpty = state.posts.length === 0 && !state.editingPostId;
+  document.getElementById("input-date").value = isFirstDeployEmpty ? getTomorrowWIT() : state.selectedDate;
+  document.getElementById("input-time").value = isFirstDeployEmpty ? "00:00" : suggestNextTime(datePosts);
   document.getElementById("toggle-also-story").checked = false;
   document.getElementById("input-story-caption").value = "";
   document.getElementById("story-extra-panel").style.display = "none";
@@ -834,12 +864,14 @@ async function browseAndScanFolder() {
     if (data.ok && data.folder_path) {
       document.getElementById("input-folder-path").value = data.folder_path;
       await scanFolder(false, false);
-    } else if (!data.cancelled && currentPath) {
-      await scanFolder(false, false);
+    } else if (data.cancelled) {
+      return;
+    } else {
+      triggerRemoteFolderUpload();
     }
   } catch (err) {
     btn.disabled = false;
-    if (currentPath) await scanFolder(false, false);
+    triggerRemoteFolderUpload();
   }
 }
 
@@ -913,7 +945,7 @@ async function scanFolder(silent = false, preserveSelection = false) {
       if (state.carouselIdx >= state.selectedMedia.length) state.carouselIdx = 0;
     }
 
-    statusEl.innerHTML = `Ditemukan <strong>${data.count}</strong> file media. Klik untuk memilih.`;
+    statusEl.innerHTML = `<strong>${data.count}</strong> media tersedia.`;
     renderMediaGrid();
     renderStoryMediaGrid();
     updateDynamicTypeUI();
@@ -932,7 +964,7 @@ function renderMediaGrid() {
   const grid = document.getElementById("media-grid");
   grid.innerHTML = "";
   if (!state.folderFiles.length) {
-    grid.innerHTML = `<div style="grid-column:1/-1;font-size:12.5px;color:var(--text-muted);padding:10px 0;">Belum ada file media di folder ini.</div>`;
+    grid.innerHTML = `<div style="grid-column:1/-1;font-size:12.5px;color:var(--text-muted);padding:10px 0;">Belum ada media.</div>`;
     return;
   }
 
@@ -949,8 +981,10 @@ function renderMediaGrid() {
       : `<img class="media-thumb" src="${url}" alt="${escapeHtml(file.name)}" loading="lazy" />`;
     const typeTag = file.is_video ? `<span class="media-badge-type">VID</span>` : (file.is_gif ? `<span class="media-badge-type">GIF</span>` : "");
     const badge = isSelected ? `<span class="media-order-badge">${idx + 1}</span>` : "";
+    const safeFn = escapeHtml(file.name).replace(/'/g, "&#39;");
+    const delBtn = state.isReadOnlyDate ? "" : `<button type="button" class="media-delete-btn" title="Hapus media" aria-label="Hapus media" onclick="deleteMediaItem(event, '${safeFn}')">&times;</button>`;
 
-    item.innerHTML = `${mediaTag}${typeTag}${badge}<div class="media-name" title="${escapeHtml(file.name)}">${escapeHtml(file.name)}</div>`;
+    item.innerHTML = `${mediaTag}${typeTag}${badge}${delBtn}<div class="media-name" title="${escapeHtml(file.name)}">${escapeHtml(file.name)}</div>`;
     grid.appendChild(item);
   });
 }
@@ -1372,7 +1406,10 @@ function populateConfigForm() {
       ? "Token terdeteksi <strong>permanen (tidak kedaluwarsa)</strong>."
       : "Terisi otomatis saat klik <strong>Cek API IG</strong> (atau atur manual).";
   }
-  onToggleTelegramConfig();
+  onToggleTelegramConfig(true);
+  applyLiquidGlassOpacity(state.config.liquid_glass_opacity ?? Number(localStorage.getItem("bmkg_ig_lg_opacity") || 35));
+  updateUiStylePickerUI(state.config.ui_style || localStorage.getItem("bmkg_ig_ui_style") || "default");
+  updateColorPalettePickerUI(state.config.color_palette || localStorage.getItem("bmkg_ig_palette") || "default");
 
   if (typeof applyApiBorderState === "function") {
     applyApiBorderState(state.config.api_valid);
@@ -1693,8 +1730,8 @@ function renderTrendChart(series, secondaryLabel) {
     <svg class="trend-svg" viewBox="0 0 ${W} ${H}">
       <defs>
         <linearGradient id="areaGreenGrad" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stop-color="#10b981" stop-opacity="0.22" />
-          <stop offset="100%" stop-color="#10b981" stop-opacity="0.01" />
+          <stop offset="0%" stop-color="var(--views-green, #10b981)" stop-opacity="0.24" />
+          <stop offset="100%" stop-color="var(--views-green, #10b981)" stop-opacity="0.01" />
         </linearGradient>
         <linearGradient id="areaVisitGrad" x1="0" y1="0" x2="0" y2="1">
           <stop offset="0%" stop-color="var(--chart-visit-color)" stop-opacity="0.16" />
@@ -2277,7 +2314,7 @@ function selectLocationSuggestion(name, locId) {
 
 
 // ================= V23: TELEGRAM REMINDER CONFIG =================
-function onToggleTelegramConfig() {
+function onToggleTelegramConfig(skipSave = false) {
   const enabled = Boolean(document.getElementById("cfg-tg-enabled")?.checked);
   const wrap = document.getElementById("cfg-tg-fields");
   const testBtn = document.getElementById("btn-test-tg");
@@ -2288,6 +2325,27 @@ function onToggleTelegramConfig() {
     });
   }
   if (testBtn) testBtn.disabled = !enabled;
+  if (!skipSave) {
+    state.config.telegram_enabled = enabled;
+    autoSaveTelegramPrefs();
+  }
+}
+
+async function autoSaveTelegramPrefs() {
+  const payload = {
+    telegram_enabled: Boolean(document.getElementById("cfg-tg-enabled")?.checked),
+    telegram_notify_publish: Boolean(document.getElementById("cfg-tg-notify-publish")?.checked),
+    telegram_notify_token: Boolean(document.getElementById("cfg-tg-notify-token")?.checked)
+  };
+  try {
+    const res = await fetch("/api/config", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload)
+    });
+    const data = await res.json();
+    if (data.ok) state.config = data.config;
+  } catch (_) {}
 }
 
 async function testTelegramReminder() {
@@ -2392,7 +2450,7 @@ async function deleteLocationPreset(idx) {
 }
 
 
-// ================= V31: REMOTE BROWSER MEDIA UPLOAD (LINUX / TAILSCALE) =================
+// ================= V36: UNIFIED MEDIA UPLOAD, DELETE & ENVIRONMENT CHECK =================
 function triggerRemoteMediaUpload() {
   if (state.isReadOnlyDate) return;
   const inp = document.getElementById("input-remote-upload");
@@ -2402,32 +2460,57 @@ function triggerRemoteMediaUpload() {
   }
 }
 
+function triggerRemoteFolderUpload() {
+  if (state.isReadOnlyDate) return;
+  const inp = document.getElementById("input-remote-folder");
+  if (inp) {
+    inp.value = "";
+    inp.click();
+  }
+}
+
 async function handleRemoteMediaUpload(e) {
-  const files = e.target?.files;
-  if (!files || !files.length) return;
-  const btn = document.getElementById("btn-remote-upload");
+  const rawFiles = e.target?.files;
+  if (!rawFiles || !rawFiles.length) return;
+
+  const allowedRe = /\.(jpg|jpeg|png|webp|gif|bmp|heic|mp4|mov|m4v|avi|webm|mkv)$/i;
+  const files = Array.from(rawFiles).filter(f => allowedRe.test(f.name || ""));
+  if (!files.length) {
+    showToast("Format media tidak didukung.", "error");
+    return;
+  }
+
+  const dz = document.getElementById("remote-dropzone");
+  const dzLabel = document.getElementById("dropzone-label");
+  const dzSub = document.getElementById("dropzone-sub");
+  const icoUp = document.getElementById("dropzone-icon-upload");
+  const icoHg = document.getElementById("dropzone-icon-hourglass");
+  const folderBtn = document.getElementById("btn-pick-folder-device");
   const dateVal = document.getElementById("input-date")?.value || state.selectedDate || getTodayWIT();
+
+  const setUploadingUI = (active) => {
+    if (dz) dz.classList.toggle("is-uploading", active);
+    if (icoUp) icoUp.style.display = active ? "none" : "block";
+    if (icoHg) icoHg.style.display = active ? "block" : "none";
+    if (dzLabel) dzLabel.textContent = active ? `Mengunggah ${files.length} media...` : "Unggah Media";
+    if (dzSub) dzSub.textContent = active ? "Mohon tunggu" : "JPG, PNG, WEBP, GIF, MP4, MOV";
+    if (folderBtn) folderBtn.disabled = active;
+  };
 
   const formData = new FormData();
   formData.append("date", dateVal);
-  for (let i = 0; i < files.length; i++) {
-    formData.append("files", files[i]);
-  }
+  files.forEach(f => formData.append("files", f));
 
-  if (btn) {
-    btn.disabled = true;
-    btn.textContent = "Mengunggah...";
-  }
+  setUploadingUI(true);
+
   try {
     const res = await fetch("/api/upload-media", {
       method: "POST",
       body: formData
     });
     const data = await res.json();
-    if (btn) {
-      btn.disabled = false;
-      btn.textContent = "+ Upload dari Perangkat";
-    }
+    setUploadingUI(false);
+
     if (!data.ok) {
       showToast(data.error || "Gagal mengunggah media.", "error");
       return;
@@ -2436,7 +2519,6 @@ async function handleRemoteMediaUpload(e) {
     document.getElementById("input-folder-path").value = data.folder_path;
     await scanFolder(true, true);
 
-    // Auto-select newly uploaded files
     const uploaded = data.uploaded_files || [];
     if (state.primaryType === "story") {
       if (uploaded.length) state.selectedMedia = [uploaded[0]];
@@ -2450,18 +2532,44 @@ async function handleRemoteMediaUpload(e) {
     updateDynamicTypeUI();
     renderMediaGrid();
     onEditorChange();
-    showToast(data.message || "Media berhasil diunggah ke server.", "success");
+    showToast(`${uploaded.length} media diunggah.`, "success");
   } catch (_) {
-    if (btn) {
-      btn.disabled = false;
-      btn.textContent = "+ Upload dari Perangkat";
-    }
-    showToast("Gagal menghubungi server untuk upload media.", "error");
+    setUploadingUI(false);
+    showToast("Gagal terhubung ke server.", "error");
   }
 }
 
+async function deleteMediaItem(e, filename) {
+  e.stopPropagation();
+  if (state.isReadOnlyDate) return;
 
-// ================= V35: SERVER-READY UI/UX (DRAG-DROP & HEALTH MONITOR) =================
+  const folderPath = state.resolvedFolder || document.getElementById("input-folder-path")?.value?.trim() || "";
+  try {
+    await fetch("/api/delete-media", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ folder_path: folderPath, filename })
+    });
+  } catch (_) {}
+
+  state.folderFiles = state.folderFiles.filter(f => f.name !== filename);
+  state.selectedMedia = state.selectedMedia.filter(n => n !== filename);
+  state.storyMedia = state.storyMedia.filter(n => n !== filename);
+  if (state.carouselIdx >= state.selectedMedia.length) {
+    state.carouselIdx = Math.max(0, state.selectedMedia.length - 1);
+  }
+
+  const statusEl = document.getElementById("folder-status-text");
+  if (statusEl) {
+    statusEl.innerHTML = `<strong>${state.folderFiles.length}</strong> media tersedia.`;
+  }
+
+  updateDynamicTypeUI();
+  renderMediaGrid();
+  renderStoryMediaGrid();
+  onEditorChange();
+}
+
 function initServerDropzone() {
   const dz = document.getElementById("remote-dropzone");
   if (!dz) return;
@@ -2491,29 +2599,335 @@ function initServerDropzone() {
   });
 }
 
-async function checkServerHealth() {
+function renderEnvironmentPopover(data, unreachable = false) {
+  const pop = document.getElementById("env-check-popover");
+  const badge = document.getElementById("env-pop-badge");
+  const list = document.getElementById("env-pop-list");
+  if (!pop || !badge || !list) return;
+
+  if (unreachable) {
+    badge.textContent = "Terputus";
+    badge.className = "env-pop-badge err";
+    list.innerHTML = `
+      <div class="env-pop-row"><span>Koneksi Server</span><strong class="env-err">Terputus</strong></div>
+      <div class="env-pop-row"><span>Auto-Post</span><strong class="env-err">Tidak Siap</strong></div>
+    `;
+    pop.style.display = "block";
+    return;
+  }
+
+  const c = data.checks || {};
+  const ready = Boolean(data.auto_post_ready);
+  badge.textContent = ready ? "Siap Auto-Post" : "Perlu Cek";
+  badge.className = "env-pop-badge " + (ready ? "ok" : "warn");
+
+  const row = (label, ok, okTxt = "Aktif", badTxt = "Belum Siap") =>
+    `<div class="env-pop-row"><span>${label}</span><strong class="${ok ? "env-ok" : "env-warn"}">${ok ? okTxt : badTxt}</strong></div>`;
+
+  list.innerHTML = [
+    row("Koneksi Server", c.server, "Terhubung", "Terputus"),
+    row("Scheduler", c.scheduler, "Aktif", "Nonaktif"),
+    row("Penyimpanan", c.storage, "Siap", "Terkunci"),
+    row("API Instagram", c.instagram_api, "Valid", "Belum Valid"),
+    row("Status Auto-Post", ready, "Siap", "Belum Siap")
+  ].join("");
+  pop.style.display = "block";
+}
+
+async function checkServerHealth(deep = false) {
+  const pill = document.getElementById("server-status-pill");
+  const txt = document.getElementById("server-status-text");
+  if (!pill || !txt) return null;
+
+  try {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 7000);
+    const url = deep ? "/api/health?deep=1" : "/api/health";
+    const res = await fetch(url, { signal: controller.signal, cache: "no-store" });
+    clearTimeout(timer);
+    if (res.ok) {
+      const data = await res.json();
+      pill.classList.remove("offline", "checking", "warn");
+      if (data.auto_post_ready) {
+        pill.classList.add("online");
+        txt.textContent = "Server Online";
+      } else {
+        pill.classList.add("warn");
+        txt.textContent = "Server Online";
+      }
+      return data;
+    }
+  } catch (_) {}
+
+  pill.classList.remove("online", "checking", "warn");
+  pill.classList.add("offline");
+  txt.textContent = "Server Terputus";
+  return null;
+}
+
+async function runEnvironmentCheck(e) {
+  if (e) e.stopPropagation();
   const pill = document.getElementById("server-status-pill");
   const txt = document.getElementById("server-status-text");
   if (!pill || !txt) return;
-  try {
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 5000);
-    const res = await fetch("/api/health", { signal: controller.signal, cache: "no-store" });
-    clearTimeout(timer);
-    if (res.ok) {
-      pill.classList.add("online");
-      pill.classList.remove("offline");
-      txt.textContent = "Server Online";
-      return;
-    }
-  } catch (_) {}
-  pill.classList.remove("online");
-  pill.classList.add("offline");
-  txt.textContent = "Server Terputus";
+
+  pill.classList.remove("online", "offline", "warn");
+  pill.classList.add("checking");
+  txt.textContent = "Sedang memeriksa environment...";
+
+  const data = await checkServerHealth(true);
+  if (data) {
+    renderEnvironmentPopover(data, false);
+  } else {
+    renderEnvironmentPopover(null, true);
+  }
 }
 
 document.addEventListener("DOMContentLoaded", () => {
   initServerDropzone();
-  checkServerHealth();
-  setInterval(checkServerHealth, 25000);
+  checkServerHealth(false);
+  setInterval(() => checkServerHealth(false), 25000);
 });
+
+
+// ================= V38: UI STYLE (DEFAULT / LIQUID GLASS + OPACITY SLIDER) & RESET =================
+let uiStyleTimer = null;
+
+function applyLiquidGlassOpacity(val) {
+  const parsed = Number(val);
+  const op = Math.max(1, Math.min(90, Number.isFinite(parsed) ? Math.round(parsed) : 35));
+  // Real translucent glass curve: 1% -> 0.01 alpha, 35% -> 0.28 alpha, 90% -> 0.86 alpha
+  const realAlpha = Math.max(0.01, Math.min(0.9, (op / 100) * 0.85)).toFixed(3);
+  const inputAlpha = Math.max(0.01, Math.min(0.8, (op / 100) * 0.62)).toFixed(3);
+  const blurPx = Math.round(14 + (1 - op / 100) * 14);
+
+  const root = document.documentElement;
+  root.style.setProperty("--lg-alpha", realAlpha);
+  root.style.setProperty("--lg-input-alpha", inputAlpha);
+  root.style.setProperty("--lg-blur", `${blurPx}px`);
+
+  const slider = document.getElementById("cfg-lg-opacity");
+  const label = document.getElementById("cfg-lg-opacity-val");
+  if (slider) slider.value = String(op);
+  if (label) label.textContent = `${op}%`;
+}
+
+function onLiquidGlassOpacityInput(val) {
+  const parsed = Number(val);
+  const op = Math.max(1, Math.min(90, Number.isFinite(parsed) ? Math.round(parsed) : 35));
+  applyLiquidGlassOpacity(op);
+  localStorage.setItem("bmkg_ig_lg_opacity", String(op));
+  state.config.liquid_glass_opacity = op;
+}
+
+async function saveLiquidGlassOpacity(val) {
+  const parsed = Number(val);
+  const op = Math.max(1, Math.min(90, Number.isFinite(parsed) ? Math.round(parsed) : 35));
+  onLiquidGlassOpacityInput(op);
+  try {
+    await fetch("/api/config", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ liquid_glass_opacity: op })
+    });
+  } catch (_) {}
+}
+
+function applyUiStyle(styleName, animate = false) {
+  const st = styleName === "liquid_glass" ? "liquid_glass" : "default";
+  const root = document.documentElement;
+  if (animate) {
+    root.classList.add("ui-style-transitioning");
+    requestAnimationFrame(() => {
+      requestAnimationFrame(() => {
+        root.setAttribute("data-ui-style", st);
+      });
+    });
+    if (uiStyleTimer) clearTimeout(uiStyleTimer);
+    uiStyleTimer = setTimeout(() => {
+      root.classList.remove("ui-style-transitioning");
+    }, 680);
+  } else {
+    root.setAttribute("data-ui-style", st);
+  }
+  updateUiStylePickerUI(st);
+}
+
+function updateUiStylePickerUI(styleName) {
+  const picker = document.getElementById("cfg-ui-style-picker");
+  if (picker) {
+    picker.querySelectorAll(".theme-style-opt").forEach(btn => {
+      btn.classList.toggle("active", btn.dataset.style === styleName);
+    });
+  }
+  const opWrap = document.getElementById("lg-opacity-control");
+  if (opWrap) {
+    opWrap.classList.toggle("open", styleName === "liquid_glass");
+  }
+}
+
+async function selectUiStyle(styleName) {
+  const st = styleName === "liquid_glass" ? "liquid_glass" : "default";
+  const current = document.documentElement.getAttribute("data-ui-style") || "default";
+  applyUiStyle(st, current !== st);
+  localStorage.setItem("bmkg_ig_ui_style", st);
+  state.config.ui_style = st;
+  try {
+    await fetch("/api/config", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ ui_style: st })
+    });
+  } catch (_) {}
+}
+
+let resetCountdownTimer = null;
+
+function openResetConfigModal() {
+  const modal = document.getElementById("modal-reset-config");
+  const step1 = document.getElementById("reset-step-1");
+  const step2 = document.getElementById("reset-step-2");
+  const listEl = document.getElementById("reset-items-list");
+  if (!modal || !step1 || !step2 || !listEl) return;
+
+  if (resetCountdownTimer) {
+    clearInterval(resetCountdownTimer);
+    resetCountdownTimer = null;
+  }
+
+  const c = state.config || {};
+  const recorded = [];
+  if (c.api_username || c.ig_user_id) recorded.push("Username API / Instagram Account ID");
+  if (c.api_key) recorded.push("Access Token Instagram");
+  if (c.token_expires_at) recorded.push("Tanggal Kedaluwarsa Token");
+  if (c.telegram_enabled) recorded.push("Status Reminder Telegram (Aktif)");
+  if (c.telegram_bot_token) recorded.push("Bot Token Telegram");
+  if (c.telegram_chat_id) recorded.push("Chat ID Telegram");
+  if (c.ig_display_handle && c.ig_display_handle !== "stageof.saumlaki") recorded.push("Username Tampilan Preview");
+  if (c.ui_style && c.ui_style !== "default") recorded.push("Preferensi Tema (Liquid Glass)");
+
+  if (!recorded.length) {
+    recorded.push("Seluruh preferensi konfigurasi default");
+  }
+
+  listEl.innerHTML = recorded.map(item => `<li>${escapeHtml(item)}</li>`).join("");
+  step1.style.display = "block";
+  step2.style.display = "none";
+  modal.style.display = "flex";
+}
+
+function closeResetConfigModal() {
+  const modal = document.getElementById("modal-reset-config");
+  if (modal) modal.style.display = "none";
+  if (resetCountdownTimer) {
+    clearInterval(resetCountdownTimer);
+    resetCountdownTimer = null;
+  }
+}
+
+function proceedResetStep2() {
+  const step1 = document.getElementById("reset-step-1");
+  const step2 = document.getElementById("reset-step-2");
+  const btnFinal = document.getElementById("btn-confirm-reset-final");
+  if (!step1 || !step2 || !btnFinal) return;
+
+  step1.style.display = "none";
+  step2.style.display = "block";
+
+  let sec = 3;
+  btnFinal.disabled = true;
+  btnFinal.textContent = `Ya (${sec}s)`;
+
+  if (resetCountdownTimer) clearInterval(resetCountdownTimer);
+  resetCountdownTimer = setInterval(() => {
+    sec -= 1;
+    if (sec <= 0) {
+      clearInterval(resetCountdownTimer);
+      resetCountdownTimer = null;
+      btnFinal.disabled = false;
+      btnFinal.textContent = "Ya";
+    } else {
+      btnFinal.textContent = `Ya (${sec}s)`;
+    }
+  }, 1000);
+}
+
+async function executeResetConfig() {
+  const btnFinal = document.getElementById("btn-confirm-reset-final");
+  if (btnFinal) {
+    btnFinal.disabled = true;
+    btnFinal.textContent = "Mereset...";
+  }
+  try {
+    const res = await fetch("/api/config/reset", { method: "POST" });
+    const data = await res.json();
+    if (data.ok) {
+      state.config = data.config;
+      localStorage.setItem("bmkg_ig_ui_style", "default");
+      localStorage.setItem("bmkg_ig_lg_opacity", "35");
+      localStorage.setItem("bmkg_ig_palette", "default");
+      applyLiquidGlassOpacity(35);
+      applyColorPalette("default", true);
+      applyUiStyle("default", true);
+      populateConfigForm();
+      updateSidebarApiStatus();
+      closeResetConfigModal();
+      showToast("Konfigurasi berhasil direset.", "success");
+    } else {
+      showToast(data.error || "Gagal mereset konfigurasi.", "error");
+      closeResetConfigModal();
+    }
+  } catch (_) {
+    showToast("Gagal terhubung ke server.", "error");
+    closeResetConfigModal();
+  }
+}
+
+
+// ================= V39: BMKG COLOR PALETTE SWITCHER =================
+let paletteTimer = null;
+
+function applyColorPalette(paletteName, animate = false) {
+  const pal = paletteName || "default";
+  const root = document.documentElement;
+  if (animate) {
+    root.classList.add("ui-style-transitioning");
+    requestAnimationFrame(() => {
+      requestAnimationFrame(() => {
+        if (pal === "default") root.removeAttribute("data-palette");
+        else root.setAttribute("data-palette", pal);
+      });
+    });
+    if (paletteTimer) clearTimeout(paletteTimer);
+    paletteTimer = setTimeout(() => {
+      root.classList.remove("ui-style-transitioning");
+    }, 680);
+  } else {
+    if (pal === "default") root.removeAttribute("data-palette");
+    else root.setAttribute("data-palette", pal);
+  }
+  updateColorPalettePickerUI(pal);
+}
+
+function updateColorPalettePickerUI(paletteName) {
+  const picker = document.getElementById("cfg-color-palette-picker");
+  if (!picker) return;
+  picker.querySelectorAll(".pal-swatch").forEach(btn => {
+    btn.classList.toggle("active", btn.dataset.palette === paletteName);
+  });
+}
+
+async function selectColorPalette(paletteName) {
+  const pal = paletteName || "default";
+  const current = document.documentElement.getAttribute("data-palette") || "default";
+  applyColorPalette(pal, current !== pal);
+  localStorage.setItem("bmkg_ig_palette", pal);
+  state.config.color_palette = pal;
+  try {
+    await fetch("/api/config", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ color_palette: pal })
+    });
+  } catch (_) {}
+}

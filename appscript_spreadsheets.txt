@@ -1,0 +1,20 @@
+function doPost(e) {
+  try {
+    var sheet = SpreadsheetApp.getActiveSpreadsheet().getSheets()[0];
+    var data = JSON.parse(e.postData.contents || "{}");
+    sheet.appendRow([
+      data.timestamp || new Date(),
+      data.nama_lengkap || "",
+      data.asal || "",
+      data.keperluan || "",
+      data.nomor_hp || ""
+    ]);
+    return ContentService
+      .createTextOutput(JSON.stringify({ ok: true }))
+      .setMimeType(ContentService.MimeType.JSON);
+  } catch (err) {
+    return ContentService
+      .createTextOutput(JSON.stringify({ ok: false, error: err.message }))
+      .setMimeType(ContentService.MimeType.JSON);
+  }
+}
