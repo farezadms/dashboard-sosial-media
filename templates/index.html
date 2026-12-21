@@ -20,6 +20,27 @@
   {% endif %}
   <script>window.HAS_CUSTOM_LOGO = {{ 'true' if has_custom_logo else 'false' }};</script>
   <link rel="manifest" href="/static/manifest.json" />
+  <script>
+    (function(){
+      var r = document.documentElement;
+      var t = localStorage.getItem("bmkg_ig_theme") || "light";
+      var s = localStorage.getItem("bmkg_ig_ui_style") || "default";
+      var p = localStorage.getItem("bmkg_ig_palette") || "default";
+      var rawOp = Number(localStorage.getItem("bmkg_ig_lg_opacity"));
+      var op = Number.isFinite(rawOp) && rawOp >= 1 ? Math.min(90, Math.round(rawOp)) : 35;
+      var a = Math.max(0.01, Math.min(0.88, (op / 100) * 0.85)).toFixed(3);
+      var ca = Math.max(0.01, Math.min(0.75, (op / 100) * 0.60)).toFixed(3);
+      var pa = Math.max(0.03, Math.min(0.55, (op / 100) * 0.42 + 0.03)).toFixed(3);
+      var b = Math.round(4 + (op / 90) * 16);
+      r.setAttribute("data-theme", t);
+      r.setAttribute("data-ui-style", s === "liquid_glass" ? "liquid_glass" : "default");
+      if (p && p !== "default") r.setAttribute("data-palette", p);
+      r.style.setProperty("--lg-alpha", a);
+      r.style.setProperty("--lg-input-alpha", ca);
+      r.style.setProperty("--lg-past-alpha", pa);
+      r.style.setProperty("--lg-blur", b + "px");
+    })();
+  </script>
   <link rel="stylesheet" href="/static/css/style.css" />
   <link rel="stylesheet" href="/static/css/server-ui.css" />
 </head>

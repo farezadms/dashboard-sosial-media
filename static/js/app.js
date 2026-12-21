@@ -316,43 +316,32 @@ function updateNavHighlight(viewName) {
 function switchView(viewName) {
   if (state.currentView === viewName) return;
 
-  const currentEl = document.getElementById(`view-${state.currentView}`);
   const nextEl = document.getElementById(`view-${viewName}`);
+  if (!nextEl) return;
   updateNavHighlight(viewName);
 
-  const activateNext = () => {
-    document.querySelectorAll(".view").forEach(v => {
-      v.classList.remove("active", "fade-out");
-      v.style.display = "none";
-      v.style.opacity = "";
-      v.style.transform = "";
-    });
-    state.currentView = viewName;
+  document.querySelectorAll(".view").forEach(v => {
+    v.classList.remove("active", "fade-out");
+    v.style.display = "none";
+    v.style.opacity = "";
+    v.style.transform = "";
+  });
+  state.currentView = viewName;
 
-    if (viewName === "calendar") {
-      renderCalendar();
-    } else if (viewName === "config") {
-      populateConfigForm();
-    } else if (viewName === "insight") {
-      loadInsights();
-    }
-
-    nextEl.style.display = "block";
-    void nextEl.offsetWidth;
-    requestAnimationFrame(() => {
-      nextEl.classList.add("active");
-      setTimeout(syncAllGliders, 60);
-    });
-    window.scrollTo({ top: 0, behavior: "smooth" });
-  };
-
-  if (currentEl) {
-    currentEl.classList.remove("active");
-    currentEl.classList.add("fade-out");
-    setTimeout(activateNext, 260);
-  } else {
-    activateNext();
+  if (viewName === "calendar") {
+    renderCalendar();
+  } else if (viewName === "config") {
+    populateConfigForm();
+  } else if (viewName === "insight") {
+    loadInsights();
   }
+
+  nextEl.style.display = "block";
+  nextEl.classList.add("active");
+  requestAnimationFrame(() => {
+    syncAllGliders();
+  });
+  window.scrollTo({ top: 0, behavior: "auto" });
 }
 
 // ================= DATA LOADING =================
@@ -2696,14 +2685,16 @@ let uiStyleTimer = null;
 function applyLiquidGlassOpacity(val) {
   const parsed = Number(val);
   const op = Math.max(1, Math.min(90, Number.isFinite(parsed) ? Math.round(parsed) : 35));
-  // Real translucent glass curve: 1% -> 0.01 alpha, 35% -> 0.28 alpha, 90% -> 0.86 alpha
-  const realAlpha = Math.max(0.01, Math.min(0.9, (op / 100) * 0.85)).toFixed(3);
-  const inputAlpha = Math.max(0.01, Math.min(0.8, (op / 100) * 0.62)).toFixed(3);
-  const blurPx = Math.round(14 + (1 - op / 100) * 14);
+  // True glass transparency: 1% = almost crystal clear (0.01 alpha, 4px blur), 90% = frosted solid (0.78 alpha, 20px blur)
+  const realAlpha = Math.max(0.01, Math.min(0.88, (op / 100) * 0.85)).toFixed(3);
+  const inputAlpha = Math.max(0.01, Math.min(0.75, (op / 100) * 0.60)).toFixed(3);
+  const pastAlpha = Math.max(0.03, Math.min(0.55, (op / 100) * 0.42 + 0.03)).toFixed(3);
+  const blurPx = Math.round(4 + (op / 90) * 16);
 
   const root = document.documentElement;
   root.style.setProperty("--lg-alpha", realAlpha);
   root.style.setProperty("--lg-input-alpha", inputAlpha);
+  root.style.setProperty("--lg-past-alpha", pastAlpha);
   root.style.setProperty("--lg-blur", `${blurPx}px`);
 
   const slider = document.getElementById("cfg-lg-opacity");

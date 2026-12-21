@@ -1392,3 +1392,149 @@ html.ui-style-transitioning .cal-cell {
     opacity: 0.10;
   }
 }
+
+
+/* ================= V43: UNIVERSAL TRUE LIQUID GLASS (ALL BOXES + PAST DATES + SEAMLESS SWITCH) ================= */
+/* 1. Eliminate backdrop-filter pop-in delay when switching submenus */
+[data-ui-style="liquid_glass"] .view,
+[data-ui-style="liquid_glass"] .view.active,
+[data-ui-style="liquid_glass"] .reveal-item,
+[data-ui-style="liquid_glass"] .slow-reveal {
+  animation: none !important;
+  opacity: 1 !important;
+  transform: none !important;
+  transition: none !important;
+}
+
+/* 2. Apply true translucent Liquid Glass across ALL boxes & popovers (Light Mode) */
+[data-ui-style="liquid_glass"] .global-topbar,
+[data-ui-style="liquid_glass"] .sidebar,
+[data-ui-style="liquid_glass"] .card,
+[data-ui-style="liquid_glass"] .stat-card,
+[data-ui-style="liquid_glass"] .modal-dialog,
+[data-ui-style="liquid_glass"] .env-check-popover,
+[data-ui-style="liquid_glass"] .filter-popover,
+[data-ui-style="liquid_glass"] .cal-ctx-popover,
+[data-ui-style="liquid_glass"] .location-dropdown,
+[data-ui-style="liquid_glass"] .ig-feed-mockup,
+[data-ui-style="liquid_glass"] .live-insight-mini-card,
+[data-ui-style="liquid_glass"] .multi-post-bar {
+  background: rgba(255, 255, 255, var(--lg-alpha, 0.28)) !important;
+  backdrop-filter: blur(var(--lg-blur, 11px)) saturate(165%) !important;
+  -webkit-backdrop-filter: blur(var(--lg-blur, 11px)) saturate(165%) !important;
+  border: 1px solid rgba(255, 255, 255, 0.56) !important;
+  box-shadow: 0 8px 28px rgba(15, 23, 42, 0.07), inset 0 1px 0 rgba(255, 255, 255, 0.68) !important;
+}
+
+[data-ui-style="liquid_glass"] .input,
+[data-ui-style="liquid_glass"] .textarea,
+[data-ui-style="liquid_glass"] .remote-dropzone,
+[data-ui-style="liquid_glass"] .story-toggle-box,
+[data-ui-style="liquid_glass"] .hashtag-assistant-box,
+[data-ui-style="liquid_glass"] .chart-click-info,
+[data-ui-style="liquid_glass"] .ins-post-row,
+[data-ui-style="liquid_glass"] .loc-preset-item,
+[data-ui-style="liquid_glass"] .tg-sub-options,
+[data-ui-style="liquid_glass"] .api-pill,
+[data-ui-style="liquid_glass"] .segmented,
+[data-ui-style="liquid_glass"] .date-post-chip,
+[data-ui-style="liquid_glass"] .pal-swatch,
+[data-ui-style="liquid_glass"] .theme-style-opt,
+[data-ui-style="liquid_glass"] .btn-outline,
+[data-ui-style="liquid_glass"] .server-status-pill {
+  background: rgba(255, 255, 255, var(--lg-input-alpha, 0.20)) !important;
+  backdrop-filter: blur(var(--lg-blur, 11px)) saturate(150%) !important;
+  -webkit-backdrop-filter: blur(var(--lg-blur, 11px)) saturate(150%) !important;
+  border-color: rgba(255, 255, 255, 0.52) !important;
+}
+
+/* Light Mode Liquid Glass calendar cells: both upcoming & past stay translucent (no opaque grey!) */
+[data-ui-style="liquid_glass"] .cal-cell {
+  background: rgba(255, 255, 255, var(--lg-input-alpha, 0.20)) !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  border-color: rgba(255, 255, 255, 0.50) !important;
+}
+
+[data-ui-style="liquid_glass"] .cal-cell.past-date {
+  background: rgba(15, 23, 42, calc(var(--lg-past-alpha, 0.14) * 0.45)) !important;
+  border-color: rgba(15, 23, 42, 0.10) !important;
+  opacity: 1 !important;
+}
+
+/* 3. Apply true translucent Liquid Glass across ALL boxes & popovers (Dark Mode — matches Status Environment look) */
+[data-ui-style="liquid_glass"][data-theme="dark"] .global-topbar,
+[data-ui-style="liquid_glass"][data-theme="dark"] .sidebar,
+[data-ui-style="liquid_glass"][data-theme="dark"] .card,
+[data-ui-style="liquid_glass"][data-theme="dark"] .stat-card,
+[data-ui-style="liquid_glass"][data-theme="dark"] .modal-dialog,
+[data-ui-style="liquid_glass"][data-theme="dark"] .env-check-popover,
+[data-ui-style="liquid_glass"][data-theme="dark"] .filter-popover,
+[data-ui-style="liquid_glass"][data-theme="dark"] .cal-ctx-popover,
+[data-ui-style="liquid_glass"][data-theme="dark"] .location-dropdown,
+[data-ui-style="liquid_glass"][data-theme="dark"] .ig-feed-mockup,
+[data-ui-style="liquid_glass"][data-theme="dark"] .live-insight-mini-card,
+[data-ui-style="liquid_glass"][data-theme="dark"] .multi-post-bar {
+  background: rgba(12, 16, 20, var(--lg-alpha, 0.28)) !important;
+  backdrop-filter: blur(var(--lg-blur, 11px)) saturate(160%) !important;
+  -webkit-backdrop-filter: blur(var(--lg-blur, 11px)) saturate(160%) !important;
+  border: 1px solid rgba(255, 255, 255, 0.13) !important;
+  box-shadow: 0 10px 32px rgba(0, 0, 0, 0.36), inset 0 1px 0 rgba(255, 255, 255, 0.10) !important;
+}
+
+[data-ui-style="liquid_glass"][data-theme="dark"] .input,
+[data-ui-style="liquid_glass"][data-theme="dark"] .textarea,
+[data-ui-style="liquid_glass"][data-theme="dark"] .remote-dropzone,
+[data-ui-style="liquid_glass"][data-theme="dark"] .story-toggle-box,
+[data-ui-style="liquid_glass"][data-theme="dark"] .hashtag-assistant-box,
+[data-ui-style="liquid_glass"][data-theme="dark"] .chart-click-info,
+[data-ui-style="liquid_glass"][data-theme="dark"] .ins-post-row,
+[data-ui-style="liquid_glass"][data-theme="dark"] .loc-preset-item,
+[data-ui-style="liquid_glass"][data-theme="dark"] .tg-sub-options,
+[data-ui-style="liquid_glass"][data-theme="dark"] .api-pill,
+[data-ui-style="liquid_glass"][data-theme="dark"] .segmented,
+[data-ui-style="liquid_glass"][data-theme="dark"] .date-post-chip,
+[data-ui-style="liquid_glass"][data-theme="dark"] .pal-swatch,
+[data-ui-style="liquid_glass"][data-theme="dark"] .theme-style-opt,
+[data-ui-style="liquid_glass"][data-theme="dark"] .btn-outline,
+[data-ui-style="liquid_glass"][data-theme="dark"] .server-status-pill {
+  background: rgba(10, 14, 18, var(--lg-input-alpha, 0.20)) !important;
+  backdrop-filter: blur(var(--lg-blur, 11px)) saturate(150%) !important;
+  -webkit-backdrop-filter: blur(var(--lg-blur, 11px)) saturate(150%) !important;
+  border-color: rgba(255, 255, 255, 0.13) !important;
+}
+
+/* Dark Mode Liquid Glass calendar cells: transparent & watermark clearly visible! */
+[data-ui-style="liquid_glass"][data-theme="dark"] .cal-cell.past-date {
+  background: rgba(0, 0, 0, var(--lg-past-alpha, 0.22)) !important;
+  border-color: rgba(255, 255, 255, 0.07) !important;
+  opacity: 1 !important;
+}
+
+[data-ui-style="liquid_glass"][data-theme="dark"] .cal-cell.past-date .cal-day-num > span {
+  color: rgba(255, 255, 255, 0.42) !important;
+}
+
+[data-ui-style="liquid_glass"][data-theme="dark"] .cal-cell:not(.past-date) {
+  background: rgba(255, 255, 255, calc(var(--lg-input-alpha, 0.20) * 0.45)) !important;
+  border-color: rgba(255, 255, 255, 0.16) !important;
+}
+
+[data-ui-style="liquid_glass"][data-theme="dark"][data-palette] .cal-cell:not(.past-date) {
+  background: rgba(255, 255, 255, calc(var(--lg-input-alpha, 0.20) * 0.40)) !important;
+  border-color: var(--pal-border) !important;
+}
+
+[data-ui-style="liquid_glass"][data-theme="dark"] .cal-cell.today {
+  background: rgba(255, 255, 255, calc(var(--lg-input-alpha, 0.20) * 0.72)) !important;
+  border-color: var(--pal-bright, #4ade80) !important;
+}
+
+/* 4. Ensure supergrafis watermark stays crisp & visible through all Liquid Glass layers */
+[data-ui-style="liquid_glass"] .bmkg-supergrafis-watermark {
+  opacity: 0.24 !important;
+}
+
+[data-ui-style="liquid_glass"][data-theme="dark"] .bmkg-supergrafis-watermark {
+  opacity: 0.13 !important;
+}
